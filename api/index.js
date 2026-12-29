@@ -948,6 +948,34 @@ async function handleAdminCallback(q) {
   }
 }
 
+async function welcome(request, update) {
+  const m = update.message;
+  if (m?.chat?.type !== 'private' || m.from?.is_bot || m.chat.id !== m.from?.id ||
+      !/^\/start(?:@Lion_app_bot)?(?:\s+.*)?$/i.test(m.text?.trim() || '')) return false;
+  const origin = productionOrigin(request);
+  const keyboard = { inline_keyboard: [
+    [{text:'🦁 Открыть бота', web_app:{url:origin + '/'}}],
+    [{text:'💬 Наш чат', url:'https://t.me/' + TASKS.chat.chatId.slice(1)},
+     {text:'📢 Наш канал', url:'https://t.me/' + TASKS.channel.chatId.slice(1)}]
+  ]};
+  const text = '🦁 Добро пожаловать в Lion!\n\nОткрывай кейсы, играй на арене и выполняй задания. В чате можно пообщаться с игроками, а в канале — следить за новостями.';
+  const common = {chat_id:m.chat.id, reply_markup:keyboard};
+  const key = 'lion:welcome:' + update.update_id;
+  if (!await redis(['SET',key,'1','NX','EX',86400])) return true;
+  try {
+    await telegram('sendAnimation', {...common, animation:origin+'/lion-welcome.mp4', caption:text});
+  } catch {
+    try {
+      await telegram('sendMessage', {...common, text});
+    } catch (error) {
+      await redis(['DEL',key]);
+      throw error;
+    }
+  }
+  return true;
+}
+
+
 async function handleWebhook(request) {
   const secret = request.headers.get('x-telegram-bot-api-secret-token') || '';
   if (!BOT_TOKEN || !/^[a-f0-9]{64}$/.test(secret) || !safeHexEqual(secret, webhookSecret())) return reply({ ok: false }, 403);
@@ -955,6 +983,7 @@ async function handleWebhook(request) {
   const update = await readObject(request, 262144);
   if (!Number.isSafeInteger(update.update_id)) return reply({error:'INVALID_UPDATE'},400);
 
+  if (update.message?.text && await welcome(request, update)) return reply({ok:true});
   if (update.message?.text) await moderation.message(update.message,update.update_id);
   if (update.callback_query) {
     if (await moderation.callback(update.callback_query,update.update_id)) return reply({ok:true});
