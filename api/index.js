@@ -1,3 +1,4 @@
+import {upgrade,nftEnabled} from '../lib/upgrade.js';
 import {sharedArena} from '../lib/arena.js';
 import {sharedRocket} from '../lib/flight.js';
 import {controls, ledger} from '../lib/control.js';
@@ -535,9 +536,9 @@ async function getState(userId) {
     'task_channel',
     'task_chat',
     'shareLastClaimed',
-    'mines',
+    'mines', 'upgradeLog',
   ]);
-  const [balance, opened, sold, inventoryRaw, pendingRaw, withdrawalsRaw, rocketRaw, betHistoryRaw, dailyLastOpenedRaw, taskChannelRaw, taskChatRaw, shareLastClaimedRaw, minesRaw] = Array.isArray(values) ? values : [];
+  const [balance, opened, sold, inventoryRaw, pendingRaw, withdrawalsRaw, rocketRaw, betHistoryRaw, dailyLastOpenedRaw, taskChannelRaw, taskChatRaw, shareLastClaimedRaw, minesRaw, upgradeRaw] = Array.isArray(values) ? values : [];
   let inventory = [];
   let pending = null;
   let withdrawals = [];
@@ -555,6 +556,7 @@ async function getState(userId) {
   try { betHistory = betHistoryRaw ? JSON.parse(betHistoryRaw) : []; } catch {}
   try { mines = minesRaw ? JSON.parse(minesRaw) : null; } catch {}
   return {
+    upgradeLog: JSON.parse(upgradeRaw || '[]'), nftEnabled,
     balance: Number(balance || 0),
     opened: Number(opened || 0),
     sold: Number(sold || 0),
@@ -1497,6 +1499,12 @@ async function handleAction(request, action) {
     return reply(await getState(userId));
   }
 
+  if (action === 'upgrade-gift') {
+    const result=await upgrade(redis,userKey(userId),await readObject(request));
+    if(typeof result==='string')return reply({error:'UPGRADE_UNAVAILABLE'},409);
+    return reply({...await getState(userId),upgrade:result});
+  }
+
   if (action === 'sell-inventory') {
     const body = await readObject(request);
     const itemId = String(body.id || '');
@@ -1520,7 +1528,7 @@ async function handleAction(request, action) {
       for _,row in ipairs(rows) do
         if row.gift and row.gift.id == found.id and row.status ~= 'rejected' then return -2 end
       end
-      if not tonumber(found.price) or tonumber(found.price) <= 0 then return -2 end
+      if found.withdrawOnly or not tonumber(found.price) or tonumber(found.price) <= 0 then return -2 end
       redis.call('HSET', KEYS[1], 'inventory', cjson.encode(out))
       change(KEYS[1], tonumber(found.price), 'sale')
       redis.call('HINCRBY', KEYS[1], 'sold', 1)

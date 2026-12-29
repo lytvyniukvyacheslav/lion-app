@@ -338,14 +338,14 @@ body.game-focus .top{display:none}
   <div class="gameFocusBar" id="gameFocusBar"><button class="gameFocusBack" id="gameBack">‹ Назад</button><div class="gameFocusTitle" id="gameFocusTitle">Игра</div><button type="button" class="lionSound">🔇</button></div>
   <h2 class="gamesTitle">🎮 ИГРЫ</h2><div class="gameCard"><div class="gameIcon">💠</div><div class="gameInfo"><h3>Апгрейд</h3><p>Сравни подарки и проверь шанс улучшения.</p><button class="playBtn" id="uOpen">Открыть</button></div></div>
 <section id="upBox" class="upCard">
-<strong>Апгрейд подарков</strong>
+<strong>Апгрейд подарков</strong><label><select id="uMode" aria-label="Режим"><option value="real">Мой инвентарь</option><option value="demo">Демо без списаний</option></select></label>
 <div id="uDial"><b id="uChance"></b><i id="uDot"></i></div>
 <label>Твой подарок<select id="uFrom"></select></label>
 <label>Желаемый подарок<select id="uTo"></select></label>
 <div id="uResult" role="status"></div>
 <small id="uRisk"></small>
 <button id="uGo">Попробовать</button>
-<small id="uLog"></small>
+<div id="uAgain" hidden><button type="button">Новая попытка</button></div>
 </section>
 <div class="gameCard"><div class="gameIcon"><svg aria-hidden="true" width="72" height="72" viewBox="0 0 100 100"><defs><linearGradient id="arena-gold" x2="25%" y2="100%"><stop offset="0" stop-color="#fffbc2"/><stop offset="0.3333333333333333" stop-color="#ffcb45"/><stop offset="0.6666666666666666" stop-color="#ec730d"/><stop offset="1" stop-color="#ffbc32"/></linearGradient><linearGradient id="arena-ice" x2="25%" y2="100%"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#bdeeff"/><stop offset="1" stop-color="#598ee5"/></linearGradient><linearGradient id="arena-pink" x2="25%" y2="100%"><stop offset="0" stop-color="#ffb5fa"/><stop offset="0.5" stop-color="#fb4696"/><stop offset="1" stop-color="#9c1555"/></linearGradient><linearGradient id="arena-violet" x2="25%" y2="100%"><stop offset="0" stop-color="#d5bfff"/><stop offset="0.5" stop-color="#875aff"/><stop offset="1" stop-color="#38208c"/></linearGradient><linearGradient id="arena-dark" x2="25%" y2="100%"><stop offset="0" stop-color="#7786bd"/><stop offset="0.5" stop-color="#303560"/><stop offset="1" stop-color="#0e122c"/></linearGradient><linearGradient id="arena-blue" x2="25%" y2="100%"><stop offset="0" stop-color="#d5ffff"/><stop offset="0.5" stop-color="#2ae2ff"/><stop offset="1" stop-color="#3152ea"/></linearGradient><radialGradient id="arena-halo"><stop stop-color="#6b4631"/><stop offset="1" stop-color="#161329"/></radialGradient><linearGradient id="arena-steel"><stop stop-color="#7796c8"/><stop offset=".19" stop-color="#f5fdff"/><stop offset=".45" stop-color="#fff"/><stop offset=".49" stop-color="#c7d8fa"/><stop offset=".8" stop-color="#93a9d4"/><stop offset="1" stop-color="#59658e"/></linearGradient><linearGradient id="arena-fin" x2="90%" y2="45%"><stop stop-color="#dfc2ff"/><stop offset=".5" stop-color="#8559ff"/><stop offset="1" stop-color="#4426ac"/></linearGradient><linearGradient id="arena-jet" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".28" stop-color="#38fcff"/><stop offset=".7" stop-color="#2884ff"/><stop offset="1" stop-color="#663dff"/></linearGradient></defs><ellipse cx="50" cy="64" rx="46" ry="26" fill="#342875" stroke="#7b5dff" stroke-width="4"/><ellipse cx="50" cy="58" rx="46" ry="26" fill="#1f1947" stroke="#ccbaff" stroke-width="3"/><path stroke="#8c68ed" fill="none" d="M12 58H88M50 34V82"/><circle cx="28" cy="55" r="17" fill="url(#arena-blue)"/><circle cx="72" cy="55" r="17" fill="url(#arena-pink)"/><path fill="#fff" d="M49 41 56 52 51 52 55 67 43 51 48 51Z"/><g transform="translate(28 -2) scale(.44)"><path fill="url(#arena-gold)" stroke="#ffe391" stroke-width="2" d="M17 78 6 27 32 48 50 13 68 48 94 27 83 78Q50 88 17 78Z"/>
 <path fill="#fff4a2" d="M10 33 32 50 23 66ZM33 49 50 16 50 30 39 52ZM69 49 91 33 77 66Z"/>
@@ -475,7 +475,7 @@ body.game-focus .top{display:none}
     </div>
     <h3>Статистика игр</h3>
 <div class="rangeHint">Арена, Ракета и Мины за последние 50 записей истории. Стоимость инвентаря указана без NFT.</div>
-<div id="playerStats"></div><details class="upCard"><summary>🛡 Как распознать мошенника</summary><p>Не отправляй коды входа, пароли и подарки для «проверки» аккаунта. Если кто-то обещает гарантированную победу или просит оплатить разблокировку приза в личке, прекрати переписку.</p></details>
+<div id="playerStats"></div><details class="upCard"><summary>Последние апгрейды</summary><div id="upgradeHistory"></div></details><details class="upCard"><summary>🛡 Как распознать мошенника</summary><p>Не отправляй коды входа, пароли и подарки для «проверки» аккаунта. Если кто-то обещает гарантированную победу или просит оплатить разблокировку приза в личке, прекрати переписку.</p></details>
 <button id="adminOpen" class="adminOpen">⚙️ АДМИН</button>
     <div class="historyBlock">
       <h3>ИСТОРИЯ СТАВОК</h3>
@@ -575,14 +575,24 @@ function renderShowcase(){
 function renderInv(){
   renderShowcase();
   if(!inventory.length){$('inventory').innerHTML='<div class="empty">Пока подарков нет</div>'}else{
-    $('inventory').innerHTML='<div class="inventory">'+inventory.map(x=>{const g=giftBy(x),pinned=g.key===showcaseKey;return `<div class="inv ${pinned?'pinned':''}"><div class="invIcon"${g.key==='none'?' style="font-size:22px;font-weight:1000"':''}>${g.emoji}</div><div class="invInfo"><b>${g.name}</b>${badge(g)}<div class="price">${g.withdrawOnly?'Вывод вручную':g.price+' ⭐'}</div></div><div class="invActions"><button class="pinGift ${pinned?'active':''}" data-showcase="${g.key}">${pinned?'Поставлен ✓':'Поставить'}</button>${g.withdrawOnly?'':`<button class="sell" data-sell="${g.id}" ${pinned?'disabled title="Сначала уберите подарок с витрины"':''}>Продать +${g.price} ⭐</button>`}<button class="withdraw" data-withdraw="${g.id}">Вывести 🎁</button></div></div>`}).join('')+'</div>'
+    $('inventory').innerHTML='<div class="inventory">'+inventory.map(x=>{const g=giftBy(x),pinned=g.key===showcaseKey;return `<div class="inv ${pinned?'pinned':''}"><div class="invIcon"${g.key==='none'?' style="font-size:22px;font-weight:1000"':''}>${g.emoji}</div><div class="invInfo"><b>${g.name}</b>${badge(g)}<div class="price">${g.withdrawOnly?(g.price?g.price+' ⭐ · ':'')+'Вывод вручную':g.price+' ⭐'}</div></div><div class="invActions"><button class="pinGift ${pinned?'active':''}" data-showcase="${g.key}">${pinned?'Поставлен ✓':'Поставить'}</button>${g.withdrawOnly?'':`<button class="sell" data-sell="${g.id}" ${pinned?'disabled title="Сначала уберите подарок с витрины"':''}>Продать +${g.price} ⭐</button>`}<button class="withdraw" data-withdraw="${g.id}">Вывести 🎁</button></div></div>`}).join('')+'</div>'
   }
   if(!withdrawals.length){$('withdrawals').innerHTML=''}else{$('withdrawals').innerHTML='<div class="withdrawList"><h3 style="margin:8px 0 0">ЗАЯВКИ НА ВЫВОД</h3>'+withdrawals.slice(0,10).map(w=>{const g=giftBy(w.gift||{});const txt=w.status==='done'?'Отправлено ✅':w.status==='rejected'?'Отклонено ❌':'Ожидает вывода ⏳';return `<div class="withdrawRow"><div><b>${g.emoji} ${g.name}</b><div class="price">#${w.id}</div></div><div class="status ${w.status}">${txt}</div></div>`}).join('')+'</div>'}}
 function fmtWhen(ts){if(!ts)return '';const d=new Date(Number(ts));const pad=n=>String(n).padStart(2,'0');return `${pad(d.getDate())}.${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`}
 function renderBetHistory(){const box=$('betHistory');if(!box)return;if(!betHistory.length){box.innerHTML='<div class="empty">Пока ставок нет</div>';return}box.innerHTML='<div class="historyList">'+betHistory.slice(0,20).map(row=>{const game=row.game==='arena'?'🟣 Lion Arena':row.game==='rocket'?'🚀 Rocket':row.game==='mines'?'💣 Мины 3×3':row.game==='premium-roulette'?'🎁 Премиум-кейс 70':'🎮 Игра';const mult=Number(row.multiplier||row.crashAt||1).toFixed(2);const win=row.outcome==='win';const topRight=fmtWhen(row.finishedAt||row.createdAt||row.startedAt);const line2=row.game==='mines'&&!win?'Попалась мина':row.game==='arena'?'Банк '+row.pot+' ⭐':win?`Забрал на x${mult}`:`Ракета разбилась на x${mult}`;const result=win?`+${Number(row.payout||0)} ⭐ ✅`:`-${Number(row.bet||0)} ⭐ ❌`;return `<div class="historyRow"><div class="historyTop"><div class="historyGame">${game}</div><div class="historyWhen">${topRight}</div></div><div class="historyMeta"><div>Ставка: ${Number(row.bet||0)} ⭐</div><div>${line2}</div></div><div class="historyResult ${win?'win':'loss'}">${result}</div></div>`}).join('')+'</div>'}
 
 async function api(action,method='GET',body){if(!initData)throw new Error('Открой Lion внутри Telegram');const r=await fetch('/api/index?action='+encodeURIComponent(action),{method,headers:{Authorization:'tma '+initData,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});const data=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(data.error||'Ошибка сервера');e.data=data;throw e}return data}
-function applyState(s){balance=Number(s.balance||0);opened=Number(s.opened||0);sold=Number(s.sold||0);inventory=(s.inventory||[]).map(giftBy);withdrawals=s.withdrawals||[];betHistory=Array.isArray(s.betHistory)?s.betHistory:[];dailyNextAt=Number(s.dailyNextAt||0);shareNextAt=Number(s.shareNextAt||0);tasks=s.tasks&&typeof s.tasks==='object'?s.tasks:{channel:false,chat:false};isAdmin=Boolean(s.isAdmin)||Number(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.id)===OWNER_TELEGRAM_ID;pending=giftBy(s.pending);mines=s.mines||null;update()}
+let allowNFT=false;
+function applyState(s){
+ allowNFT=Boolean(s.nftEnabled);
+ const log=$('upgradeHistory');
+ log.replaceChildren(...(s.upgradeLog||[]).map(entry=>{
+  const line=document.createElement('p');
+  line.textContent=(entry.won?'✅ ':'❌ ')+entry.input+' → '+entry.target+' · '+fmtWhen(entry.at);
+  return line
+ }));
+ if(!log.children.length)log.textContent='Пока нет попыток';
+balance=Number(s.balance||0);opened=Number(s.opened||0);sold=Number(s.sold||0);inventory=(s.inventory||[]).map(giftBy);withdrawals=s.withdrawals||[];betHistory=Array.isArray(s.betHistory)?s.betHistory:[];dailyNextAt=Number(s.dailyNextAt||0);shareNextAt=Number(s.shareNextAt||0);tasks=s.tasks&&typeof s.tasks==='object'?s.tasks:{channel:false,chat:false};isAdmin=Boolean(s.isAdmin)||Number(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.id)===OWNER_TELEGRAM_ID;pending=giftBy(s.pending);mines=s.mines||null;update()}
 async function refreshState(){try{const s=await api('state');applyState(s);if(pending&&!$('win').classList.contains('show'))showWin(pending)}catch(e){console.error(e);update()}}
 function showWin(w){w=giftBy(w);const instant=Boolean(w.creditOnly);pending=instant||w.nothing?null:w;$('wemoji').textContent=w.emoji;$('wemoji').style.fontSize=w.key==='none'?'42px':'94px';$('wname').textContent=instant?'Начислено на баланс':(w.nothing?'Ничего не выпало':w.name+(giftRank(w)?' · '+giftRank(w)[0]:''));$('wprice').textContent=instant?'+'+Number(w.dailyStars||w.price||0)+' ⭐':(w.price?w.price+' ⭐':'0 ⭐');$('winActions').style.display=(w.nothing||instant)?'none':'grid';$('sellNow').style.display=w.withdrawOnly?'none':'';$('keep').style.gridColumn=w.withdrawOnly?'1/-1':'';$('nothingClose').style.display=(w.nothing||instant)?'block':'none';$('win').classList.add('show')}
 function chest(id,tone){
@@ -1111,40 +1121,82 @@ function drawMarket(){
 }
 $('uSort').onchange=$('uFind').oninput=$('uMarket').ontoggle=drawMarket;
 const upgrader=(()=>{
- const from=$('uFrom'),to=$('uTo'),go=$('uGo'),dot=$('uDot');
- const choices=[...baseGifts,...marketData.map(g=>({...g,key:g.slug,emoji:'💎',price:g.stars,withdrawOnly:true}))];
- const label=g=>g.emoji+' '+g.name+' · '+g.price+' ⭐ · '+giftRank(g)[0];
- const getSource=()=>baseGifts.find(g=>g.key===from.value);
+ const from=$('uFrom'),to=$('uTo'),go=$('uGo'),dot=$('uDot'),mode=$('uMode');
+ const choices=[...baseGifts,...marketData.map(g=>({...g,key:'nft-'+g.slug,emoji:'💎',price:g.stars,withdrawOnly:true}))];
+ let working=false;
+ const demo=()=>mode.value==='demo';
+ const label=g=>g.emoji+' '+g.name+' · '+g.price.toLocaleString('ru-RU')+' ⭐ · '+giftRank(g)[0];
+ const getSource=()=>demo()?baseGifts.find(g=>g.key===from.value):inventory.find(g=>g.id===from.value);
  const getTarget=()=>choices.find(g=>g.key===to.value);
  function preview(){
   const a=getSource(),b=getTarget();
-  const pct=a.price*100/b.price;
+  const pct=a&&b?a.price*100/b.price:0;
   $('uDial').style.setProperty('--chance',pct+'%');
-  $('uChance').textContent=pct.toLocaleString('ru-RU',{maximumFractionDigits:4})+'%';
-  $('uResult').textContent=a.emoji+' → '+b.emoji+' '+b.name;
-  $('uRisk').textContent='Демо · Шанс равен отношению цен. Подарки и звёзды не списываются и не выдаются.';
+  $('uChance').textContent=pct?pct.toLocaleString('ru-RU',{maximumFractionDigits:4})+'%':'—';
+  $('uResult').textContent=pct?a.emoji+' → '+b.emoji+' '+b.name:'Нет подходящих подарков';
+  $('uRisk').textContent=demo()?'Демо · Подарки не списываются и не выдаются.':!a?'Сохрани подарок в инвентарь. Сначала убери его с витрины. Для тренировки выбери демо.':
+    'Шанс равен отношению цен. При успехе подарок заменится, при неудаче сгорит.'+(b?.withdrawOnly?' NFT выдаётся вручную по заявке, без продажи в Lion. Цена для расчёта зафиксирована на 29.12.2026.':'');
+  go.disabled=!pct||working;
+  go.textContent=demo()?'Попробовать в демо':'Улучшить подарок';
   dot.style.transform='rotate(0deg)'
  }
  function targets(){
-  to.replaceChildren(...choices.filter(g=>g.price>getSource().price).map(g=>new Option(label(g),g.key)));
+  const a=getSource();
+  to.replaceChildren(...choices.filter(g=>a&&g.price>a.price&&(demo()||!g.withdrawOnly||allowNFT)).map(g=>new Option(label(g),g.key)));
   preview()
  }
- from.replaceChildren(...baseGifts.map(g=>new Option(label(g),g.key)));
- from.onchange=targets;to.onchange=preview;
+ function reset(){
+  if(working)return;
+  const list=demo()?baseGifts:inventory.filter(g=>g.id&&g.price>0&&!g.withdrawOnly&&g.key!==showcaseKey);
+  from.replaceChildren(...list.map((g,i)=>new Option(label(g)+(demo()?'':' · №'+(i+1)),demo()?g.key:g.id)));
+  if(!list.length)from.add(new Option('Пока нет подарков',''));
+  targets()
+ }
+ mode.onchange=reset;from.onchange=targets;to.onchange=preview;
  go.onclick=async()=>{
-  const a=getSource(),b=getTarget();
-  const roll=Math.random(),win=roll<a.price/b.price;
-  go.disabled=from.disabled=to.disabled=true;
-  const end='rotate('+(1080+roll*360)+'deg)';
+  const a=getSource(),b=getTarget(),practice=demo();
+  if(working||!a||!b||a.price>=b.price)return;
+  if(!practice&&!confirm(label(a)+' → '+label(b)+'\nШанс успеха '+$('uChance').textContent+'. При неудаче '+a.name+' сгорит. Отменить попытку нельзя.'+(b.withdrawOnly?' NFT выдаётся вручную по заявке.':'')+'\nПродолжить?'))return;
+  working=go.disabled=from.disabled=to.disabled=mode.disabled=true;
+  $('uResult').textContent='Определяем результат…';
+  let message='';
   try{
-   if(dot.animate)await dot.animate([{transform:'rotate(0deg)'},{transform:end}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:2200,easing:'cubic-bezier(.14,.68,.21,1)'}).finished;
+   let roll,won;
+   if(practice){roll=Math.random();won=roll<a.price/b.price}
+   else{
+    const state=await api('upgrade-gift','POST',{id:a.id,target:b.key,inputPrice:a.price,targetPrice:b.price});
+    ({roll,won}=state.upgrade);
+    applyState(state)
+   }
+   const end='rotate('+(1080+roll*360)+'deg)';
+   if(dot.animate)await dot.animate([{transform:'rotate(0deg)'},{transform:end}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:2200,easing:'cubic-bezier(.14,.68,.21,1)'}).finished.catch(()=>{});
    dot.style.transform=end;
-   $('uResult').textContent=win?'Успех · '+b.emoji+' '+b.name+' (демо)':'Неудача · Демо';
-   lionSound.fx(win?'prize':'miss')
-  }finally{go.disabled=from.disabled=to.disabled=false}
+   message=(practice?'Демо · ':'')+(won?'Получено '+b.emoji+' '+b.name+(b.withdrawOnly&&!practice?' · Подарки → Вывести':''):'Неудача'+(practice?'':' · '+a.name+' сгорел'));
+   lionSound.fx(won?'prize':'miss')
+  }catch(err){
+   message='Проверь историю в профиле и инвентарь перед новой попыткой.';
+   await refreshState()
+  }finally{
+   working=from.disabled=to.disabled=mode.disabled=false;
+   if(practice)go.disabled=false;
+   else{
+    go.disabled=true;
+    $('uAgain').hidden=false;
+    from.disabled=to.disabled=true;
+   }
+   $('uResult').textContent=message
+  }
  };
- $('uOpen').onclick=()=>{enterGameFocus('upgrade','Апгрейд');if(!go.disabled)targets()};
- targets()
+ function restart(){
+  if(working)return;
+  $('uAgain').hidden=true;
+  from.disabled=to.disabled=false;
+  reset()
+ }
+ mode.onchange=restart;
+ $('uAgain').onclick=restart;
+ $('uOpen').onclick=()=>{enterGameFocus('upgrade','Апгрейд');restart()};
+ restart()
 })();
 
 const lionArena=(()=>{
