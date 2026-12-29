@@ -227,18 +227,18 @@ body.game-focus .top{display:none}
 .loot.mint{--tone:#46dfde;--base:#115466;height:176px}
 .loot:before{content:'';position:absolute;inset:0;background:radial-gradient(circle,white 0 1px,transparent 1.2px) 5px 8px/53px 43px,radial-gradient(circle,var(--tone) 0 1px,transparent 1.4px) 17px 9px/37px 65px;opacity:.28}
 .loot svg{width:245px;max-width:92%;height:100%;position:absolute;overflow:visible}
-.loot .top{transform-origin:120px 95px}
+.loot .chestLid{transform-origin:120px 95px}
 .loot .box{transform-origin:120px 172px}
 .loot .rays{opacity:0;transform-origin:120px 99px}
 .loot output{position:absolute;font:54px/1 system-ui;opacity:0;filter:drop-shadow(0 4px 12px #080d22);pointer-events:none}
 .loot.reveal .box{animation:windup 1.55s both}
-.loot.reveal .top{animation:unlock 1.55s both}
+.loot.reveal .chestLid{animation:unlock 1.55s both}
 .loot.reveal .rays{animation:radiate 1.55s both}
 .loot.reveal output{animation:lift 1.55s both}
 @keyframes windup{12%{transform:rotate(-3deg)}22%{transform:rotate(3deg)}30%{transform:scale(1.05,.89)}45%,100%{transform:translateY(14px)}}
-@keyframes unlock{30%{transform:translateY(0)}48%{transform:translateY(-60px) rotate(-12deg);opacity:1}64%,100%{transform:translateY(-88px) rotate(-17deg);opacity:0}}
+@keyframes unlock{0%,30%{transform:translateY(0)}53%{transform:translateY(-57px) scaleY(.52)}65%,100%{transform:translateY(-51px) scaleY(.58)}}
 @keyframes radiate{0%,30%{opacity:0;transform:scale(.2)}53%{opacity:1}100%{opacity:.18;transform:scale(1.35) rotate(32deg)}}
-@keyframes lift{0%,38%{opacity:0;transform:translateY(14px) scale(.2)}64%{opacity:1;transform:translateY(-40px) scale(1.22)}79%,100%{opacity:1;transform:translateY(-33px)}}
+@keyframes lift{0%,38%{opacity:0;transform:translateY(14px) scale(.2)}64%{opacity:1;transform:translateY(-23px) scale(1.12)}79%,100%{opacity:1;transform:translateY(-18px)}}
 #rocketBox .rocketStage{background:radial-gradient(ellipse at 20% 100%,#2e3065,transparent 65%),linear-gradient(155deg,#121b3d,#05091a)!important;isolation:isolate}
 #rocketBox .rocketStage:before,#rocketBox .rocketStage:after,#rocketAxis{display:none}
 #flight{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
@@ -487,8 +487,9 @@ function chest(id,tone){
  <path d="M39 96H201L196 161Q195 174 180 174H60Q45 174 44 161Z" fill="url(#${id}shell)"/>
  <path d="M43 103H197L194 118H46Z" fill="#070e21"/>
  <path d="M44 111L54 168H186L196 111M71 109L76 172M169 109L164 172" stroke="url(#${id}metal)" stroke-width="10" fill="none"/>
- <g class="top">
+ <g class="chestLid">
  <path d="M35 105V84Q35 51 71 49H169Q205 51 205 84V105Z" fill="url(#${id}shell)"/>
+ ${id==="premiumChest"?'<path d="M45 87Q44 56 74 55H166Q196 56 195 87Z" fill="url(#premiumChestmetal)" stroke="#ffdc8e" stroke-width="2"/>':""}
  <path d="M47 77Q50 61 74 60H166Q190 61 193 77" stroke="white" opacity=".4" fill="none"/>
  <path d="M65 102V79Q65 58 83 50H94Q80 63 80 79V102ZM175 102V79Q175 58 157 50H146Q160 63 160 79V102Z" fill="url(#${id}metal)" stroke-width="2"/>
  <rect x="33" y="92" width="174" height="17" rx="5" fill="url(#${id}metal)"/>
