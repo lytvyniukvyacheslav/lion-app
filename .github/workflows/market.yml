@@ -1,0 +1,14 @@
+name: Check Telegram Stars prices
+on:
+  schedule:
+    - cron: "3,18,33,48 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Refresh public Lion prices
+        run: |
+          curl --fail --silent --show-error --max-time 65 'https://lion-app-five.vercel.app/api/index?action=market' | python3 -c 'import json,sys,time; d=json.load(sys.stdin);print(d.get("count"),"prices checked");assert d.get("count",0)>0 and time.time()-d["checked"]/1000<1100'
