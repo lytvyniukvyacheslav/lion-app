@@ -111,4 +111,18 @@ for row in sys.stdin:
   await cmd('HSET',u,'inventory',JSON.stringify([{...gift,id:'1123456789abcdef'}]));
   await cmd('HSET',u,'balance','-1');
   await call('withdraw-gift',{id:'1123456789abcdef'},409);
+  await cmd('HSET',u,'balance','80');
+  const status=await api.fetch(new Request('https://example.invalid/api/index?action=rocket-status',{headers:{authorization}}));
+  assert.equal(status.status,200);
+  const snapshot=await status.json();
+  assert.equal(snapshot.rocket.status,'waiting');
+  assert.equal(snapshot.rocket.startedAt-snapshot.rocket.serverNow,5000);
+  const wager={roundId:snapshot.rocket.id,bet:10,autoCents:200};
+  const joined=await call('rocket-start',wager);
+  assert.equal(joined.balance,70);
+  assert.equal(joined.rocket.target,200);
+  assert.equal(joined.rocket.players[0].target,undefined);
+  await call('rocket-start',wager,409);
+  await call('rocket-cashout',{roundId:wager.roundId},409);
+  assert.equal(await cmd('HGET',u,'balance'),'70');
 });

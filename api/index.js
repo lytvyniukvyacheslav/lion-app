@@ -1,3 +1,4 @@
+import {sharedRocket} from '../lib/flight.js';
 import {controls, ledger} from '../lib/control.js';
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
@@ -1092,103 +1093,6 @@ async function createWithdrawal(user, itemId, request) {
   return req;
 }
 
-async function rocketStart(userId, bet) {
-  if (!Number.isInteger(bet) || bet < 1 || bet > MAX_ROCKET_BET) return { error: 'BAD_BET' };
-  const round = {
-    id: randomBytes(8).toString('hex'),
-    bet,
-    crashAt: generateCrashAt(),
-    startedAt: Date.now(),
-    status: 'running',
-  };
-
-  const script = ledger + `
-    local bal = tonumber(redis.call('HGET', KEYS[1], 'balance') or '0')
-    local oldRaw = redis.call('HGET', KEYS[1], 'rocket')
-    if oldRaw and oldRaw ~= '' then
-      local old = cjson.decode(oldRaw)
-      if old.status == 'running' then
-        local elapsed = math.max(0, (tonumber(ARGV[3]) - tonumber(old.startedAt)) / 1000)
-        local current = math.exp(tonumber(ARGV[4]) * elapsed)
-        if current >= tonumber(old.crashAt) then
-          old.status = 'crashed'
-          old.finalMultiplier = tonumber(old.crashAt)
-          old.crashedAt = tonumber(ARGV[3])
-          if not old.historyRecorded then
-            local histRaw = redis.call('HGET', KEYS[1], 'betHistory') or '[]'
-            local hist = cjson.decode(histRaw)
-            table.insert(hist, 1, {
-              game = 'rocket',
-              outcome = 'loss',
-              bet = tonumber(old.bet),
-              multiplier = tonumber(old.crashAt),
-              payout = 0,
-              profit = -tonumber(old.bet),
-              startedAt = tonumber(old.startedAt),
-              finishedAt = tonumber(ARGV[3])
-            })
-            if #hist > 50 then table.remove(hist) end
-            redis.call('HSET', KEYS[1], 'betHistory', cjson.encode(hist))
-            old.historyRecorded = true
-          end
-          redis.call('HSET', KEYS[1], 'rocket', cjson.encode(old))
-        else
-          return -2
-        end
-      end
-    end
-    if bal < tonumber(ARGV[1]) then return -1 end
-    change(KEYS[1], -tonumber(ARGV[1]), 'rocket')
-    redis.call('HSET', KEYS[1], 'rocket', ARGV[2])
-    return bal - tonumber(ARGV[1])
-  `;
-  const balance = Number(await redis([
-    'EVAL', script, 1, userKey(userId), bet, JSON.stringify(round), Date.now(), ROCKET_GROWTH,
-  ]));
-  if (balance === -1) return { error: 'INSUFFICIENT_BALANCE' };
-  if (balance === -2) return { error: 'ROCKET_ALREADY_RUNNING' };
-  return { balance, rocket: safeRocket(round) };
-}
-
-async function rocketStatus(userId) {
-  const now = Date.now();
-  const script = `
-    local raw = redis.call('HGET', KEYS[1], 'rocket')
-    if not raw or raw == '' then return '' end
-    local round = cjson.decode(raw)
-    local elapsed = math.max(0, (tonumber(ARGV[1]) - tonumber(round.startedAt)) / 1000)
-    local current = math.exp(tonumber(ARGV[2]) * elapsed)
-    if round.status == 'running' and current >= tonumber(round.crashAt) then
-      round.status = 'crashed'
-      round.finalMultiplier = tonumber(round.crashAt)
-      round.crashedAt = tonumber(ARGV[1])
-      if not round.historyRecorded then
-        local histRaw = redis.call('HGET', KEYS[1], 'betHistory') or '[]'
-        local hist = cjson.decode(histRaw)
-        table.insert(hist, 1, {
-          game = 'rocket',
-          outcome = 'loss',
-          bet = tonumber(round.bet),
-          multiplier = tonumber(round.crashAt),
-          payout = 0,
-          profit = -tonumber(round.bet),
-          startedAt = tonumber(round.startedAt),
-          finishedAt = tonumber(ARGV[1])
-        })
-        if #hist > 50 then table.remove(hist) end
-        redis.call('HSET', KEYS[1], 'betHistory', cjson.encode(hist))
-        round.historyRecorded = true
-      end
-      redis.call('HSET', KEYS[1], 'rocket', cjson.encode(round))
-    end
-    return cjson.encode(round)
-  `;
-  const raw = await redis(['EVAL', script, 1, userKey(userId), now, ROCKET_GROWTH]);
-  if (!raw) return null;
-  const round = JSON.parse(raw);
-  return safeRocket(round, now);
-}
-
 async function rocketCashout(userId, roundId) {
   const now = Date.now();
   const script = ledger + `
@@ -1319,6 +1223,10 @@ async function handleAction(request, action) {
   if (denied) return reply({error:denied},denied==='BLOCKED'?403:429);
 
   if (action === 'state') {
+    // A returning bettor may have reached an automatic exit with the app closed.
+    if (await redis(['HEXISTS','lion:flight:v1:seats',userKey(userId)])) {
+      await sharedRocket(redis,user,'status',{},ROCKET_GROWTH,generateCrashAt());
+    }
     if (userId === ADMIN_TELEGRAM_ID && process.env.VERCEL_ENV === 'production') {
       await ensureWebhook(request).catch(() => console.error('Admin webhook setup failed'));
     }
@@ -1656,27 +1564,22 @@ async function handleAction(request, action) {
     return reply({ error: result.code || 'MINES_ERROR' }, 409);
   }
 
-  if (action === 'rocket-start') {
-    const body = await readObject(request);
-    const result = await rocketStart(userId, Number(body.bet));
-    if (result.error === 'BAD_BET') return reply({ error: result.error }, 400);
-    if (result.error === 'INSUFFICIENT_BALANCE') return reply({ error: result.error }, 402);
-    if (result.error) return reply({ error: result.error }, 409);
-    return reply(result);
-  }
-
-  if (action === 'rocket-status') {
-    return reply({ rocket: await rocketStatus(userId) });
-  }
-
-  if (action === 'rocket-cashout') {
-    const body = await readObject(request);
-    const roundId = String(body.roundId || '');
-    if (!/^[a-f0-9]{16}$/.test(roundId)) return reply({ error: 'BAD_ROUND' }, 400);
-    const result = await rocketCashout(userId, roundId);
-    if (result.code === 'OK') return reply(result);
-    if (result.code === 'CRASHED') return reply({ error: 'ROCKET_CRASHED', crashAt: result.crashAt }, 409);
-    return reply({ error: result.code || 'ROCKET_ERROR' }, 409);
+  if (['rocket-status','rocket-start','rocket-cashout'].includes(action)) {
+    const kind=action.slice(7);
+    const body=kind==='status'?{}:await readObject(request);
+    if(kind==='start' && (!Number.isInteger(body.bet)||body.bet<1||body.bet>MAX_ROCKET_BET)){
+      return reply({error:'BAD_BET'},400);
+    }
+    if(kind!=='status' && (typeof body.roundId!=='string'||!/^[a-f0-9]{16}$/.test(body.roundId))){
+      return reply({error:'ROUND_MISMATCH'},409);
+    }
+    const result=await sharedRocket(redis,user,kind,body,ROCKET_GROWTH,generateCrashAt());
+    // Allow a pre-upgrade personal flight to finish, never create a new personal round.
+    if(kind==='cashout' && result.error==='ROUND_MISMATCH'){
+      const legacy=await rocketCashout(userId,body.roundId);
+      if(legacy.code==='OK')return reply(legacy);
+    }
+    return reply(result,result.error?(result.error==='INSUFFICIENT_BALANCE'?402:409):200);
   }
 
   return reply({ error: 'UNKNOWN_ACTION' }, 404);

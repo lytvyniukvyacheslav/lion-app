@@ -1,0 +1,90 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import {sharedRocket} from '../lib/flight.js';
+
+// Run with fakeredis[lua] installed. All calls stay inside this test.
+test('one shared flight, locked stakes, manual and automatic cashout',async t=>{
+  const db=spawn('python',['-X','utf8','-u','-c',`
+import json,sys,fakeredis
+r=fakeredis.FakeRedis(decode_responses=True)
+for row in sys.stdin:
+    try: print(json.dumps({"result":r.execute_command(*json.loads(row))}))
+    except Exception as exc: print(json.dumps({"error":str(exc)}))
+`],{stdio:['pipe','pipe','inherit']});
+  t.after(()=>db.kill());
+  const lines=createInterface({input:db.stdout})[Symbol.asyncIterator]();
+  async function cmd(...args){
+    db.stdin.write(JSON.stringify(args)+'\n');
+    const data=JSON.parse((await lines.next()).value);
+    if (data.error) throw Error(data.error);
+    return data.result;
+  }
+
+  let time=100000;
+  async function redis(command){
+    command.push(time);
+    if(time)command[1]=command[1].replace(/local now = .*/, 'local now = '+time);
+    return cmd(...command);
+  }
+  const call=(id,action='status',body={})=>sharedRocket(redis,{id,username:id===2?'':'pilot_'+id},action,body,.18,3);
+  for(const id of [1,2,3,4,5])await cmd('HSET','lion:user:'+id,'balance',100);
+  const first=(await call(1)).rocket;
+  assert.equal(first.startedAt-first.serverNow,5000);
+  assert.equal(first.status,'waiting');
+  assert.deepEqual(first.players,[]);
+  const roundId=first.id,bet=10;
+  const stake=(n,autoCents=0)=>call(n,'start',{roundId,bet,autoCents});
+  const take=n=>call(n,'cashout',{roundId});
+  assert.equal((await stake(1,100)).error,'BAD_AUTO');
+  assert.equal((await stake(1,250)).balance,90);
+  assert.equal((await stake(1)).error,'ALREADY_BET');
+  assert.equal((await stake(2,150)).balance,90);
+  assert.equal((await stake(3,300)).balance,90);
+  assert.equal((await stake(4,200)).balance,90);
+  assert.equal((await take(1)).error,'NOT_RUNNING');
+  assert.equal((await stake(9)).error,'INSUFFICIENT_BALANCE');
+  const guest=(await call(5)).rocket;
+  assert.equal(guest.id,roundId);
+  assert.equal(guest.players.length,4);
+  assert.equal(guest.players[1].name,'Игрок 2');
+  assert.equal(guest.crashAt,undefined);
+  assert.equal(guest.players[0].target,undefined);
+  assert.equal(guest.players[0].id,undefined);
+  time+=5000;
+  assert.equal((await stake(5)).error,'BETTING_CLOSED');
+  assert.equal((await take(5)).error,'NO_BET');
+  time+=1500;
+  const result=await take(1);
+  assert.equal(result.balance,103);
+  assert.equal(result.rocket.status,'running');
+  assert.equal((await take(1)).error,'ALREADY_COLLECTED');
+  time+=1200;
+  const later=(await call(5)).rocket;
+  assert.ok(later.current>result.rocket.current);
+  assert.equal(later.players[0].multiplier,1.30);
+  assert.equal(later.players[1].multiplier,1.50);
+  assert.equal((await take(2)).error,'ALREADY_COLLECTED');
+  assert.equal((await call(2)).balance,105);
+  time+=4000;
+  const end=(await call(3));
+  assert.equal(end.rocket.status,'crashed');
+  assert.equal(end.rocket.crashAt,3);
+  assert.equal(end.balance,90);
+  assert.equal((await call(4)).balance,110);
+  assert.equal((await call(1)).balance,103);
+  assert.equal((await take(3)).error,'ROCKET_CRASHED');
+  time+=2600;
+  const next=(await call(1)).rocket;
+  assert.notEqual(next.id,roundId);
+  assert.equal(next.status,'waiting');
+  assert.deepEqual(next.recent,['3']);
+  assert.equal((await stake(1)).error,'ROUND_MISMATCH');
+  for(const n of [1,2,3,4])assert.equal(JSON.parse(await cmd('HGET','lion:user:'+n,'betHistory')).length,1);
+  await call(2,'start',{roundId:next.id,bet,autoCents:140});
+  time+=50000;
+  assert.equal((await call(2)).balance,109);
+  time=0;
+  assert.ok((await call(5)).rocket.serverNow>1000000000000);
+});
