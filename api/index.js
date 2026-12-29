@@ -1,3 +1,4 @@
+import {refreshMarket} from '../lib/market.js';
 import {upgrade,nftEnabled} from '../lib/upgrade.js';
 import {sharedArena} from '../lib/arena.js';
 import {sharedRocket} from '../lib/flight.js';
@@ -1501,7 +1502,7 @@ async function handleAction(request, action) {
 
   if (action === 'upgrade-gift') {
     const result=await upgrade(redis,userKey(userId),await readObject(request));
-    if(typeof result==='string')return reply({error:'UPGRADE_UNAVAILABLE'},409);
+    if(typeof result==='string')return reply({error:result==='INVALID'?'UPGRADE_UNAVAILABLE':result},409);
     return reply({...await getState(userId),upgrade:result});
   }
 
@@ -1635,6 +1636,7 @@ export default {
       const url = new URL(request.url);
       const action = url.searchParams.get('action') || '';
 
+      if(action==='market' && request.method==='GET')return reply(await refreshMarket(redis));
       if (action === 'webhook') {
         if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
         return await handleWebhook(request);

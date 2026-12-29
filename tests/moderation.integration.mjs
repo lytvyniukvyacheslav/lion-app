@@ -153,7 +153,7 @@ for row in sys.stdin:
   const source={id:'aabbccdd00112233',price:15,key:'bear',name:'Мишка'};
   const input={id:source.id,inputPrice:15,targetPrice:331,target:'nft-lol-pop'};
   const seed=()=>cmd('HSET',u,'inventory',JSON.stringify([source]));
-  const force=roll=>command=>{command[6]=roll;return cmd(...command)};
+  const force=roll=>command=>{if(command[0]==="EVAL"){command[8]=roll;command.push(Date.now())}return cmd(...command)};
   await seed();
   await call('upgrade-gift',{...input,targetPrice:1},409);
   await call('upgrade-gift',{...input,inputPrice:330},409);
@@ -176,4 +176,21 @@ for row in sys.stdin:
   assert.equal(upgraded.upgradeLog.length,3);
   assert.equal(upgraded.inventory.length,upgraded.upgrade.won?1:0);
   assert.equal(upgraded.balance,70);
+
+  const cash={mode:'balance',inputPrice:10,target:'cake',targetPrice:50,id:'0123012301230123'};
+  await call('upgrade-gift',{...cash,inputPrice:0},409);
+  await call('upgrade-gift',{...cash,inputPrice:1.5},409);
+  await call('upgrade-gift',{...cash,inputPrice:71,target:'ring',targetPrice:100},409);
+  const result=await call('upgrade-gift',cash);
+  assert.equal(result.balance,60);
+  await call('upgrade-gift',cash,409);
+  assert.equal(await cmd('HGET',u,'balance'),'60');
+  const {marketKey}=await import('../lib/market.js');
+  await cmd('SET',marketKey,JSON.stringify({prices:{'nft-lol-pop':{price:500}}}));
+  const stalePrice=await call('upgrade-gift',{...input,mode:'balance'},409);
+  assert.equal(stalePrice.error,'PRICE_CHANGED');
+  assert.equal(await cmd('HGET',u,'balance'),'60');
+  const ok=await call('upgrade-gift',{...input,mode:'balance',targetPrice:500});
+  assert.equal(ok.balance,45);
+  assert.equal(ok.upgradeLog[0].cost,500);
 });
