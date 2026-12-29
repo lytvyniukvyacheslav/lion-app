@@ -962,36 +962,81 @@ const lionArena=(()=>{
    c.beginPath();c.arc(x,y,radius,0,tau);c.fillStyle=fill;c.fill();
    if(stroke){c.strokeStyle=stroke;c.stroke()}
   }
-  c.lineWidth=1;
-  disk(0,0,143,'#10112b','#6146bf');
-  for(let j=1;j<=4;j++)disk(0,0,j*33,'transparent','#ffffff14');
-  c.save();c.rotate(now/5000);c.setLineDash([10,6]);c.lineWidth=4;
-  disk(0,0,137,'transparent','#9c84ff');c.restore();
-  c.textAlign='center';c.textBaseline='middle';c.font='900 19px system-ui';c.fillStyle='#7773a6';c.fillText('LION',0,0);
+  const t=now/1000,sec=r?.winner?Math.min(6.5,Math.max(0,elapsed/1000)):0;
+  const clamp=x=>Math.max(0,Math.min(1,x));
+  const beat=(sec-.9)/1.2,hit=Math.round(beat),age=(beat-hit)*1.2;
+  const flash=sec&&hit<=4?Math.max(0,1-Math.abs(age)*5):0;
+  const final=clamp((sec-5.7)/.8),spin=r?.start?r.start/3200:0;
+  c.save();
+  c.translate(3*flash*Math.sin(130*sec),3*flash*Math.cos(150*sec));
+  const floor=c.createRadialGradient(0,0,0,0,0,145);
+  floor.addColorStop(0,'#382869');floor.addColorStop(.75,'#111633');floor.addColorStop(1,'#30205c');
+  disk(0,0,143,floor,'#7359cb');
+  for(let j=1;j<=4;j++)disk(0,0,j*33,'transparent','#ffffff18');
+  c.save();c.rotate(t*.24);c.setLineDash([8,6]);c.lineWidth=2;
+  disk(0,0,140,'transparent','#ae95ff');c.restore();
+  const neon=final?'#ffd571':flash>.4?'#fff':'#9b74ff';
+  c.shadowBlur=16;c.shadowColor=neon;c.lineWidth=3;
+  disk(0,0,134,'transparent',neon);c.shadowBlur=0;
+  c.textAlign='center';c.textBaseline='middle';c.font='900 19px system-ui';c.fillStyle='#aaa0e6';
+  c.fillText(!r?'LION':!fighting&&r.start?Math.ceil(-elapsed/1000):final?'':'LION',0,0);
+  function burst(x,y,dt,tint){
+   if(dt<0||dt>.48)return;
+   c.save();c.globalAlpha=1-dt/.48;c.lineWidth=1.5;
+   disk(x,y,8+dt*165,'transparent',tint);
+   for(let k=0;k<18;k++){
+    const a=k*2.4,d=(100+k%5*52)*dt;
+    disk(x+d*Math.cos(a),y+d*Math.sin(a)+100*dt*dt,1+k%3*.6,k%2?tint:'#fff')
+   }
+   c.restore()
+  }
+  if(sec&&hit<=4)burst(0,0,age,'#ffdb80');
   if(r){
    const n=r.players.length,w=(r.winner||1)-1;
-   const progress=r.winner?Math.min(1,Math.max(0,elapsed/(r.finish-r.start))):0;
-   // Each impact sends one opponent out of the ring, in a shared sequence.
-   const hits=progress*(n-1),target=Math.min(n-2,Math.floor(hits));
-   const pulse=Math.sin(Math.PI*Math.max(0,hits-target));
-   const angle=i=>tau*i/n+now/3400%tau;
-   const size=Math.min(23,Math.max(6,165/n));
-   for(let j=n-1;j>=0;j--){
-    const i=(j+w)%n,a=angle(i);
-    let x=89*Math.cos(a),y=89*Math.sin(a);
-    if(r.winner){
-     const launch=Math.max(0,hits-j+.55);
-     if(j&&launch>.54)continue;
-     const d=j?89-(89-2*size-10)*Math.sin(Math.PI*Math.max(0,Math.min(1,hits-j+1)))+launch*390:89*Math.max(0,1-progress*12);
-     x=d*Math.cos(a);y=d*Math.sin(a);
-     if(!j){x+=Math.cos(angle((target+1+w)%n))*pulse*12;y+=Math.sin(angle((target+1+w)%n))*pulse*12}
+   const size=Math.min(21,110/n),inner=size/Math.sin(Math.PI/Math.max(2,n));
+   const outer=130-size;
+   function point(i,s){
+    const a=tau*i/n+(sec?spin+s*1.36+.13*Math.sin(5*s):now/3200);
+    const rank=(i-w+n)%n;
+    const out=rank?5.7-1.2*Math.floor((rank-1)*4/(n-1)):Infinity;
+    const dt=s-out;
+    const cycle=Math.abs((s-.9)/1.2-Math.round((s-.9)/1.2))*2;
+    let d=sec?inner+(outer-inner)*cycle:89+6*Math.sin(t*2+i);
+    if(sec&&s<.3)d=89+(outer-89)*s/.3;
+    if(dt>=0)d=inner+dt*420;
+    if(!rank&&s>=5.7)d=(inner+44*Math.sin(Math.PI*final))*(1-final);
+    return {x:d*Math.cos(a),y:d*Math.sin(a),dt,a}
+   }
+   for(let i=0;i<n;i++){
+    const {x,y,dt,a}=point(i,sec);
+    if(dt>.85)continue;
+    const tint=color(i),radius=size+(i===w?final*(32-size):0);
+    const edge=dt-(134-inner)/420;
+    if(edge>=0)burst(134*Math.cos(a-edge*1.36),134*Math.sin(a-edge*1.36),edge,tint);
+    if(dt>.46)continue;
+    c.save();
+    if(sec&&!final)for(let j=7;j>0;j--){
+     const p=point(i,Math.max(0,sec-j*.016));
+     c.globalAlpha=(8-j)*.038;disk(p.x,p.y,radius*(1-j*.09),tint)
     }
-    c.save();c.shadowColor=color(i);c.shadowBlur=22;
-    disk(x,y,size,color(i),data.me===i+1?'#fff':'#ffffff66');
-    c.shadowBlur=0;c.fillStyle='#101022';c.font='900 '+Math.floor(size*.73)+'px system-ui';
+    c.globalAlpha=1-clamp((dt-.26)*5);
+    c.shadowColor=tint;c.shadowBlur=20;c.lineWidth=2;
+    const g=c.createRadialGradient(x-radius*.35,y-radius*.44,0,x,y,radius);
+    g.addColorStop(0,'#ffffff');g.addColorStop(.55,tint);g.addColorStop(1,tint);
+    disk(x,y,radius,g,data.me===i+1?'#fff':'#ffffff88');
+    c.shadowBlur=0;c.fillStyle='#101022';c.font='900 '+Math.floor(radius*.84)+'px system-ui';
     c.fillText(i?String(i):'Б',x,y);c.restore()
    }
+   if(final>.7){
+    c.font='32px system-ui';c.fillText('👑',0,-53+3*Math.sin(t*5));
+    c.font='900 19px system-ui';c.fillStyle='#ffdc87';c.fillText('+'+r.pot+' ⭐',0,62);
+    for(let k=0;k<42;k++){
+     const y=(t*(48+k%5*11)+k*73)%250-125,x=Math.sin(k*13+Math.sin(t+k)*.2)*115;
+     if(x*x+y*y<16500&&Math.abs(x)>43)disk(x,y,2,color(k%5))
+    }
+   }
   }
+  c.restore();
   frame=requestAnimationFrame(draw)
  }
  async function sync(action='arena-status',body){
