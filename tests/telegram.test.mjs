@@ -25,9 +25,9 @@ globalThis.fetch=async(url,options)=>{
   const cmd=JSON.parse(options.body);
   if(url==='https://redis.invalid'){
     let result=null;
-    if(cmd[0]==='EVAL') result=cmd[2]===1?count:JSON.stringify({code:'OK',balance:0});
+    if(cmd[0]==='EVAL') result=cmd[3].startsWith('lion:rate:')?count:JSON.stringify({code:'OK',balance:0});
     if(cmd[0]==='GET' && cmd[1]==='lion:payment:abc') result=payment;
-    if(cmd[0]==='SET' && !locked){locked=true;result='OK'}
+    if(cmd[0]==='SET' && cmd[1].startsWith('lion:refund-lock:') && !locked){locked=true;result='OK'}
     return Response.json({result});
   }
   telegram.push([url.split('/').pop(),cmd]);

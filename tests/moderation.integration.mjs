@@ -1,0 +1,114 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {createInterface} from 'node:readline';
+import {createHash,createHmac} from 'node:crypto';
+
+// Run with fakeredis[lua] installed. All calls stay inside this test.
+test('moderation, ledger, payments and gift review',async t=>{
+  const db=spawn('python',['-X','utf8','-u','-c',`
+import json,sys,fakeredis
+r=fakeredis.FakeRedis(decode_responses=True)
+for row in sys.stdin:
+    try: print(json.dumps({"result":r.execute_command(*json.loads(row))}))
+    except Exception as exc: print(json.dumps({"error":str(exc)}))
+`],{stdio:['pipe','pipe','inherit']});
+  t.after(()=>db.kill());
+  const lines=createInterface({input:db.stdout})[Symbol.asyncIterator]();
+  async function cmd(...args){
+    db.stdin.write(JSON.stringify(args)+'\n');
+    const data=JSON.parse((await lines.next()).value);
+    if (data.error) throw Error(data.error);
+    return data.result;
+  }
+  Object.assign(process.env,{TELEGRAM_BOT_TOKEN:'test',ADMIN_TELEGRAM_ID:'42',KV_REST_API_URL:'https://redis.invalid',KV_REST_API_TOKEN:'test',VERCEL_PROJECT_PRODUCTION_URL:'example.invalid'});
+  const api=(await import('../api/index.js')).default;
+  const messages=[];
+  globalThis.fetch=async(url,opts)=>{
+    const body=JSON.parse(opts.body);
+    if(url==='https://redis.invalid'){
+      try{return Response.json({result:await cmd(...body)})}
+      catch(e){console.error(e.message);throw e}
+    }
+    messages.push(body);
+    return Response.json({ok:true,result:{id:'demo'}});
+  };
+  const hook=createHash('sha256').update('lion-webhook:test').digest('hex');
+  let n=0;
+  const user=JSON.stringify({id:7});
+  const auth_date=Math.floor(Date.now()/1000);
+  const key=createHmac('sha256','WebAppData').update('test').digest();
+  const hash=createHmac('sha256',key).update('auth_date='+auth_date+'\nuser='+user).digest('hex');
+  const authorization='tma '+new URLSearchParams({user,auth_date,hash});
+  async function call(action,body={},status=200){
+    const res=await api.fetch(new Request('https://example.invalid/api/index?action='+action,{
+      method:'POST',headers:{authorization,'x-telegram-bot-api-secret-token':hook},body:JSON.stringify(body)}));
+    const result=await res.json();
+    assert.equal(res.status,status,action+' '+JSON.stringify(result));
+    return result;
+  }
+  const update=body=>call('webhook',{update_id:++n,...body});
+  const message=(id,text)=>update({message:{from:{id},chat:{id,type:'private'},text}});
+  const click=(data,id=42)=>update({callback_query:{from:{id},id:String(n),data,message:{chat:{id,type:'private'},message_id:1}}});
+  const u='lion:user:7';
+  await update({message:{from:{id:42},chat:{id:-123,type:'group'},text:'/admin'}});
+  await message(7,'/admin');
+  assert.equal(messages.length,0);
+  await message(42,'/admin');
+  assert.match(messages.at(-1).text,/Управление/);
+  await click('mod:ban:7',7);
+  assert.equal(await cmd('EXISTS',u+':ban'),0);
+  await click('mod:ban:7');
+  await call('open-case',{},403);
+  await click('mod:free:7');
+  for(let i=0;i<3;i++){
+    await cmd('SET','lion:rate:write:7','40','EX',10);
+    await call('open-case',{},i===2?403:429);
+  }
+  assert.equal(await cmd('GET',u+':ban'),'auto');
+  assert.ok(await cmd('TTL',u+':ban')>890);
+  assert.ok(messages.some(x=>x.text?.includes('Автоблокировка')));
+  const payment={message:{from:{id:7},successful_payment:{currency:'XTR',total_amount:10,telegram_payment_charge_id:'test1',invoice_payload:'lion:7:10:0123456789abcdef'}}};
+  await update(payment);
+  await update(payment);
+  assert.equal(await cmd('HGET',u,'balance'),'10');
+  assert.equal(await cmd('LLEN',u+':history'),1);
+  await click('mod:free:7');
+  await call('claim-share-task',{},409);
+  await call('prepare-share-task');
+  await call('claim-share-task');
+  await call('claim-share-task',{},409);
+  await click('mod:history:7');
+  assert.match(messages.at(-1).text,/Пополнение/);
+  const gift={id:'0123456789abcdef',price:15,name:'Gift'};
+  await cmd('HSET',u,'inventory',JSON.stringify([gift,{...gift,id:'1123456789abcdef'}]));
+  const request=async()=>{await call('withdraw-gift',{id:gift.id});return JSON.parse(await cmd('HGET',u,'withdrawals'))[0].id};
+  const id=await request();
+  await call('withdraw-gift',{id:'1123456789abcdef'},409);
+  await click('wd:review:'+id);
+  const confirm=messages.at(-1).reply_markup.inline_keyboard[0][0].callback_data;
+  await click('mod:ban:7');
+  await click(confirm);
+  assert.match(messages.at(-1).text,/запрещён/);
+  await click('mod:free:7');
+  await click('wd:reject:'+id);
+  await click(confirm);
+  assert.equal(JSON.parse(await cmd('HGET',u,'inventory')).length,2);
+  const second=await request();
+  await click('wd:review:'+second);
+  const stale=messages.at(-1).reply_markup.inline_keyboard[0][0].callback_data;
+  await cmd('DEL','lion:withdrawal:'+second+':review');
+  await click(stale);
+  assert.match(messages.at(-1).text,/истёк/);
+  await click('wd:review:'+second);
+  await click(messages.at(-1).reply_markup.inline_keyboard[0][0].callback_data);
+  await click('wd:reject:'+second);
+  assert.equal(JSON.parse(await cmd('HGET',u,'withdrawals'))[0].status,'done');
+  assert.equal(JSON.parse(await cmd('HGET',u,'inventory')).length,1);
+  await cmd('HSET',u,'inventory',JSON.stringify([gift,gift]));
+  await call('sell-inventory',{id:gift.id},409);
+  await call('withdraw-gift',{id:gift.id},409);
+  await cmd('HSET',u,'inventory',JSON.stringify([{...gift,id:'1123456789abcdef'}]));
+  await cmd('HSET',u,'balance','-1');
+  await call('withdraw-gift',{id:'1123456789abcdef'},409);
+});

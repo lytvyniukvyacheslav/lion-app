@@ -1,3 +1,4 @@
+import {controls, ledger} from '../lib/control.js';
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
@@ -146,7 +147,12 @@ function authUser(request) {
   return verifyInitData(header.slice(4));
 }
 
+const moderation = controls(redis, telegram, ADMIN_TELEGRAM_ID);
+
 async function redis(command) {
+  if (command[0] === 'EVAL' && command[1].startsWith(ledger)) {
+    command = [...command, Date.now()];
+  }
   if (!REDIS_URL || !REDIS_TOKEN) throw new Error('REDIS_NOT_CONFIGURED');
   const response = await fetch(REDIS_URL, {
     method: 'POST',
@@ -371,7 +377,7 @@ async function minesStart(userId, bet, mineCount) {
     startedAt: Date.now(),
   };
 
-  const script = `
+  const script = ledger + `
     local bal = tonumber(redis.call('HGET', KEYS[1], 'balance') or '0')
     local oldRaw = redis.call('HGET', KEYS[1], 'mines')
     if oldRaw and oldRaw ~= '' then
@@ -379,7 +385,7 @@ async function minesStart(userId, bet, mineCount) {
       if old.status == 'running' then return cjson.encode({code='ACTIVE'}) end
     end
     if bal < tonumber(ARGV[1]) then return cjson.encode({code='NO_BALANCE', balance=bal}) end
-    redis.call('HINCRBY', KEYS[1], 'balance', -tonumber(ARGV[1]))
+    change(KEYS[1], -tonumber(ARGV[1]), 'mines')
     redis.call('HSET', KEYS[1], 'mines', ARGV[2])
     return cjson.encode({code='OK', balance=bal-tonumber(ARGV[1])})
   `;
@@ -437,7 +443,7 @@ async function minesOpen(userId, roundId, cell) {
 
 async function minesCashout(userId, roundId) {
   const now = Date.now();
-  const script = `
+  const script = ledger + `
     local raw = redis.call('HGET', KEYS[1], 'mines')
     if not raw or raw == '' then return cjson.encode({code='NO_ROUND'}) end
     local r = cjson.decode(raw)
@@ -452,7 +458,7 @@ async function minesCashout(userId, roundId) {
     end
     mult = math.floor(mult * 100) / 100
     local payout = math.floor(tonumber(r.bet) * mult)
-    redis.call('HINCRBY', KEYS[1], 'balance', payout)
+    change(KEYS[1], payout, 'minesWin')
     r.status = 'cashedout'
     r.cashoutMultiplier = mult
     r.payout = payout
@@ -576,7 +582,7 @@ function isTelegramMember(member) {
 }
 
 async function claimTask(userId, taskId) {
-  const task = TASKS[taskId];
+  const task = Object.hasOwn(TASKS,taskId) ? TASKS[taskId] : null;
   if (!task) return { error: 'BAD_TASK' };
 
   let member;
@@ -594,14 +600,14 @@ async function claimTask(userId, taskId) {
     return { error: 'NOT_SUBSCRIBED' };
   }
 
-  const script = `
+  const script = ledger + `
     local claimed = redis.call('HGET', KEYS[1], ARGV[1])
     if claimed == '1' then
       local bal = tonumber(redis.call('HGET', KEYS[1], 'balance') or '0')
       return cjson.encode({already=true, balance=bal})
     end
     redis.call('HSET', KEYS[1], ARGV[1], '1')
-    local bal = tonumber(redis.call('HINCRBY', KEYS[1], 'balance', tonumber(ARGV[2])))
+    local bal = tonumber(change(KEYS[1], tonumber(ARGV[2]), 'task'))
     return cjson.encode({already=false, balance=bal})
   `;
   const raw = await redis([
@@ -631,12 +637,13 @@ async function prepareShareTaskMessage(userId) {
     allow_channel_chats: true,
   });
   if (!prepared?.id) throw new Error('SHARE_PREPARE_FAILED');
+  await redis(['SET',userKey(userId)+':share', '1','EX',300]);
   return prepared;
 }
 
 async function claimShareTask(userId) {
   const now = Date.now();
-  const script = `
+  const script = ledger + `
     local now = tonumber(ARGV[1])
     local cooldown = tonumber(ARGV[2])
     local reward = tonumber(ARGV[3])
@@ -645,8 +652,11 @@ async function claimShareTask(userId) {
       local bal = tonumber(redis.call('HGET', KEYS[1], 'balance') or '0')
       return cjson.encode({code='COOLDOWN', nextAt=last+cooldown, balance=bal})
     end
+    if redis.call('DEL', KEYS[1] .. ':share') ~= 1 then
+      return cjson.encode({code='NOT_PREPARED'})
+    end
     redis.call('HSET', KEYS[1], 'shareLastClaimed', now)
-    local bal = tonumber(redis.call('HINCRBY', KEYS[1], 'balance', reward))
+    local bal = tonumber(change(KEYS[1], reward, 'share'))
     return cjson.encode({code='OK', nextAt=now+cooldown, balance=bal})
   `;
   const raw = await redis(['EVAL', script, 1, userKey(userId), now, SHARE_TASK_COOLDOWN_MS, SHARE_TASK_REWARD]);
@@ -676,14 +686,14 @@ async function creditSuccessfulPayment(payment, fromUserId) {
     refundedAt: 0,
   };
 
-  const script = `
+  const script = ledger + `
     if redis.call('EXISTS', KEYS[1]) == 1 then
       return -1
     end
     redis.call('SET', KEYS[1], ARGV[2])
     redis.call('LPUSH', KEYS[3], ARGV[3])
     redis.call('LTRIM', KEYS[3], 0, 499)
-    return redis.call('HINCRBY', KEYS[2], 'balance', ARGV[1])
+    return change(KEYS[2], ARGV[1], 'payment')
   `;
 
   await redis([
@@ -774,11 +784,11 @@ export async function refundStarsPayment(targetUserId, chargeId) {
   // Stars had already been spent; this prevents a refunded payment from
   // leaving free in-app value behind.
   {
-    const script = `
+    const script = ledger + `
       if redis.call('EXISTS', KEYS[1]) == 1 then
         return cjson.encode({code='ALREADY'})
       end
-      local balance = tonumber(redis.call('HINCRBY', KEYS[2], 'balance', -tonumber(ARGV[1])))
+      local balance = tonumber(change(KEYS[2], -tonumber(ARGV[1]), 'refund'))
       redis.call('SET', KEYS[1], ARGV[2])
       redis.call('SET', KEYS[3], ARGV[3])
       return cjson.encode({code='OK', balance=balance})
@@ -808,12 +818,13 @@ export async function refundStarsPayment(targetUserId, chargeId) {
 
 }
 
-async function updateWithdrawal(requestId, status) {
+async function updateWithdrawal(requestId, status, ticket = '') {
   const raw = await redis(['GET', withdrawalKey(requestId)]);
   if (!raw) return null;
   let req;
   try { req = JSON.parse(raw); } catch { return null; }
   if (req.status !== 'pending') return req;
+  if (!Number.isSafeInteger(req.userId) || req.userId < 1 || req.id !== requestId) return null;
 
   const script = `
     local reqRaw = redis.call('GET', KEYS[2])
@@ -826,6 +837,27 @@ async function updateWithdrawal(requestId, status) {
     local invRaw = redis.call('HGET', KEYS[1], 'inventory') or '[]'
     local inv = cjson.decode(invRaw)
 
+    local matched = 0
+    for _,row in ipairs(list) do
+      if row.id == ARGV[1] and row.status == 'pending' and row.userId == req.userId and
+         row.gift and req.gift and row.gift.id == req.gift.id and row.gift.price == req.gift.price then
+        matched = matched + 1
+      end
+    end
+    if matched ~= 1 or req.id ~= ARGV[1] or req.userId ~= tonumber(ARGV[5]) then return '' end
+    for _,item in ipairs(inv) do if item.id == req.gift.id then return '' end end
+    local ticketKey = KEYS[2] .. ':review'
+    if ARGV[2] ~= 'rejected' then
+      if redis.call('EXISTS',KEYS[1] .. ':ban') == 1 or tonumber(redis.call('HGET',KEYS[1],'balance') or '0') < 0 then
+        return cjson.encode({status='blocked'})
+      end
+      if ARGV[2] == 'review' then
+        redis.call('SET',ticketKey,ARGV[4],'EX',300)
+        return reqRaw
+      end
+      if ARGV[4] == '' or redis.call('GET',ticketKey) ~= ARGV[4] then return cjson.encode({status='expired'}) end
+    end
+    redis.call('DEL',ticketKey)
     for i, row in ipairs(list) do
       if row.id == ARGV[1] then
         row.status = ARGV[2]
@@ -838,6 +870,8 @@ async function updateWithdrawal(requestId, status) {
 
     req.status = ARGV[2]
     req.updatedAt = tonumber(ARGV[3])
+    redis.call('LPUSH',KEYS[1] .. ':history',cjson.encode({at=req.updatedAt,reason=req.status,ref=req.id}))
+    redis.call('LTRIM',KEYS[1] .. ':history',0,199)
     redis.call('HSET', KEYS[1], 'withdrawals', cjson.encode(list))
     if ARGV[2] == 'rejected' then
       redis.call('HSET', KEYS[1], 'inventory', cjson.encode(inv))
@@ -853,6 +887,8 @@ async function updateWithdrawal(requestId, status) {
     requestId,
     status,
     Date.now(),
+    ticket,
+    req.userId,
   ]);
   if (!result) return null;
   try { return JSON.parse(result); } catch { return req; }
@@ -864,21 +900,39 @@ async function handleAdminCallback(q) {
     return;
   }
 
-  const m = /^wd:(done|reject):([a-f0-9]{12})$/.exec(String(q.data || ''));
+  const m = /^wd:(review|done|reject|confirm):([a-f0-9]{12})(?::([a-f0-9]{12}))?$/.exec(String(q.data || ''));
   if (!m) {
     await telegram('answerCallbackQuery', { callback_query_id: q.id, text: 'Неизвестная команда' });
     return;
   }
 
-  const status = m[1] === 'done' ? 'done' : 'rejected';
+  const status = m[1] === 'confirm' ? 'done' : m[1] === 'reject' ? 'rejected' : 'review';
+  const ticket = status === 'review' ? randomBytes(6).toString('hex') : m[3];
   const requestId = m[2];
-  const req = await updateWithdrawal(requestId, status);
+  const req = await updateWithdrawal(requestId, status, ticket);
   if (!req) {
     await telegram('answerCallbackQuery', { callback_query_id: q.id, text: 'Заявка не найдена', show_alert: true });
     return;
   }
 
-  const statusText = status === 'done' ? '✅ ОТПРАВЛЕНО' : '❌ ОТКЛОНЕНО — подарок возвращён пользователю';
+  if (req.status === 'pending' && status === 'review') {
+    await telegram('answerCallbackQuery',{callback_query_id:q.id,text:'Проверено'}).catch(()=>{});
+    await moderation.send([
+      'Проверена заявка #'+requestId,'Получатель ID '+req.userId,
+      req.gift.name+' · '+req.gift.price+' ⭐','Убедись, что подарок ещё не отправлен.',
+      'Отправь вручную и отметь отправку в течение 5 минут. Кнопка сама подарок не отправляет.'
+    ].join('\n'),[
+      [{text:'Уже отправил',callback_data:'wd:confirm:'+requestId+':'+ticket}],
+      [{text:'Отклонить',callback_data:'wd:reject:'+requestId}]
+    ]);
+    return;
+  }
+  if (!['done','rejected'].includes(req.status)) {
+    await telegram('answerCallbackQuery',{callback_query_id:q.id,show_alert:true,
+      text:req.status==='blocked'?'Вывод запрещён. Проверь блокировку и баланс.':'Срок проверки истёк. Проверь заявку заново.'});
+    return;
+  }
+  const statusText = req.status === 'done' ? '✅ ОТПРАВЛЕНО' : '❌ ОТКЛОНЕНО — подарок возвращён пользователю';
   await telegram('answerCallbackQuery', { callback_query_id: q.id, text: statusText });
 
   if (q.message?.chat?.id && q.message?.message_id) {
@@ -899,7 +953,9 @@ async function handleWebhook(request) {
   const update = await readObject(request, 262144);
   if (!Number.isSafeInteger(update.update_id)) return reply({error:'INVALID_UPDATE'},400);
 
+  if (update.message?.text) await moderation.message(update.message,update.update_id);
   if (update.callback_query) {
+    if (await moderation.callback(update.callback_query,update.update_id)) return reply({ok:true});
     await handleAdminCallback(update.callback_query);
     return reply({ ok: true });
   }
@@ -939,7 +995,7 @@ async function createWithdrawal(user, itemId, request) {
   const userId = Number(user.id);
   const requestId = randomBytes(6).toString('hex');
   const createdAt = Date.now();
-  const displayName = [user.first_name, user.last_name].filter(Boolean).join(' ') || 'Пользователь';
+  const displayName = [user.first_name, user.last_name].filter(Boolean).join(' ').replace(/[\r\n\u202a-\u202e\u2066-\u2069]/g,' ').slice(0,100) || 'Пользователь';
   const username = user.username ? `@${user.username}` : 'нет username';
 
   const script = `
@@ -955,9 +1011,20 @@ async function createWithdrawal(user, itemId, request) {
       end
     end
     if not found then return '' end
+    for _,item in ipairs(out) do
+      if item.id == found.id then return 'CONFLICT' end
+    end
 
     local listRaw = redis.call('HGET', KEYS[1], 'withdrawals') or '[]'
     local list = cjson.decode(listRaw)
+    if tonumber(redis.call('HGET',KEYS[1],'balance') or '0') < 0 then return 'DEBT' end
+    if redis.call('EXISTS',KEYS[1] .. ':ban') == 1 then return 'BLOCKED' end
+    if redis.call('EXISTS',KEYS[2]) == 1 then return 'CONFLICT' end
+    if not tonumber(found.price) or tonumber(found.price) <= 0 then return 'INVALID_GIFT' end
+    for _,row in ipairs(list) do
+      if row.status == 'pending' then return 'PENDING' end
+      if row.status == 'done' and row.gift and row.gift.id == found.id then return 'CONFLICT' end
+    end
     local req = {
       id = ARGV[2],
       userId = tonumber(ARGV[3]),
@@ -968,6 +1035,8 @@ async function createWithdrawal(user, itemId, request) {
       createdAt = tonumber(ARGV[6])
     }
     table.insert(list, 1, req)
+    redis.call('LPUSH',KEYS[1] .. ':history',cjson.encode({at=req.createdAt,reason='request',ref=req.id}))
+    redis.call('LTRIM',KEYS[1] .. ':history',0,199)
     redis.call('HSET', KEYS[1], 'inventory', cjson.encode(out))
     redis.call('HSET', KEYS[1], 'withdrawals', cjson.encode(list))
     redis.call('SET', KEYS[2], cjson.encode(req))
@@ -986,6 +1055,10 @@ async function createWithdrawal(user, itemId, request) {
     createdAt,
   ]);
   if (!raw) return null;
+  if (['DEBT','BLOCKED','PENDING','CONFLICT','INVALID_GIFT'].includes(raw)) {
+    if (raw !== 'PENDING') await moderation.alert(userId,'Вывод остановлен — '+raw);
+    return {error:raw};
+  }
   const req = JSON.parse(raw);
 
   const text = [
@@ -1005,7 +1078,7 @@ async function createWithdrawal(user, itemId, request) {
       text,
       reply_markup: {
         inline_keyboard: [[
-          { text: '✅ Отправлено', callback_data: `wd:done:${requestId}` },
+          { text: 'Проверить заявку', callback_data: `wd:review:${requestId}` },
           { text: '❌ Отклонить', callback_data: `wd:reject:${requestId}` },
         ]],
       },
@@ -1029,7 +1102,7 @@ async function rocketStart(userId, bet) {
     status: 'running',
   };
 
-  const script = `
+  const script = ledger + `
     local bal = tonumber(redis.call('HGET', KEYS[1], 'balance') or '0')
     local oldRaw = redis.call('HGET', KEYS[1], 'rocket')
     if oldRaw and oldRaw ~= '' then
@@ -1065,7 +1138,7 @@ async function rocketStart(userId, bet) {
       end
     end
     if bal < tonumber(ARGV[1]) then return -1 end
-    redis.call('HINCRBY', KEYS[1], 'balance', -tonumber(ARGV[1]))
+    change(KEYS[1], -tonumber(ARGV[1]), 'rocket')
     redis.call('HSET', KEYS[1], 'rocket', ARGV[2])
     return bal - tonumber(ARGV[1])
   `;
@@ -1118,7 +1191,7 @@ async function rocketStatus(userId) {
 
 async function rocketCashout(userId, roundId) {
   const now = Date.now();
-  const script = `
+  const script = ledger + `
     local raw = redis.call('HGET', KEYS[1], 'rocket')
     if not raw or raw == '' then return cjson.encode({code='NO_ROUND'}) end
     local round = cjson.decode(raw)
@@ -1143,7 +1216,7 @@ async function rocketCashout(userId, roundId) {
     round.finalMultiplier = mult
     round.payout = payout
     round.cashedOutAt = tonumber(ARGV[2])
-    redis.call('HINCRBY', KEYS[1], 'balance', payout)
+    change(KEYS[1], payout, 'rocketWin')
     if not round.historyRecorded then
       local histRaw = redis.call('HGET', KEYS[1], 'betHistory') or '[]'
       local hist = cjson.decode(histRaw)
@@ -1210,7 +1283,7 @@ async function activatePromo(userId, rawCode) {
   const code = normalizePromoCode(rawCode);
   if (!/^[A-Z0-9_-]{3,24}$/.test(code)) return { error: 'BAD_PROMO_CODE' };
   const now = Date.now();
-  const script = `
+  const script = ledger + `
     local reward = tonumber(redis.call('HGET', KEYS[1], 'reward') or '0')
     if reward <= 0 then return cjson.encode({code='PROMO_NOT_FOUND'}) end
     local active = redis.call('HGET', KEYS[1], 'active') or '0'
@@ -1223,7 +1296,7 @@ async function activatePromo(userId, rawCode) {
     if redis.call('SISMEMBER', KEYS[3], ARGV[1]) == 1 then return cjson.encode({code='PROMO_ALREADY_USED'}) end
     redis.call('SADD', KEYS[3], ARGV[1])
     redis.call('HINCRBY', KEYS[1], 'used', 1)
-    local bal = redis.call('HINCRBY', KEYS[2], 'balance', reward)
+    local bal = change(KEYS[2], reward, 'promo')
     return cjson.encode({code='OK', reward=reward, balance=bal})
   `;
   const raw = await redis(['EVAL', script, 3, promoKey(code), userKey(userId), promoUsersKey(code), String(userId), now]);
@@ -1235,15 +1308,20 @@ async function activatePromo(userId, rawCode) {
 async function handleAction(request, action) {
   const user = authUser(request);
   const userId = Number(user.id);
-  if (action.startsWith('admin-')) assertAdmin(userId);
+  if (action.startsWith('admin-') && userId !== ADMIN_TELEGRAM_ID) {
+    await moderation.alert(userId, 'Запрос к административной команде без прав');
+    return reply({error:'FORBIDDEN'},403);
+  }
   const read = ['state','rocket-status','admin-list-payments','admin-list-promos'].includes(action);
   if (request.method !== (read ? 'GET' : 'POST')) return reply({error:'METHOD'},405);
   const bucket = action.startsWith('admin-') ? 'admin' : read ? 'read' : 'write';
-  if (!await allowRequest(bucket + ':' + userId, read ? 120 : bucket === 'admin' ? 10 : 40)) {
-    return reply({error:'RATE_LIMIT'},429);
-  }
+  const denied = await moderation.check(userId,bucket,read ? 120 : bucket === 'admin' ? 10 : 40);
+  if (denied) return reply({error:denied},denied==='BLOCKED'?403:429);
 
   if (action === 'state') {
+    if (userId === ADMIN_TELEGRAM_ID && process.env.VERCEL_ENV === 'production') {
+      await ensureWebhook(request).catch(() => console.error('Admin webhook setup failed'));
+    }
     return reply(await getState(userId));
   }
 
@@ -1355,6 +1433,7 @@ async function handleAction(request, action) {
   if (action === 'claim-share-task') {
     if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
     const result = await claimShareTask(userId);
+    if (result.code === 'NOT_PREPARED') return reply({error:'SHARE_NOT_PREPARED'},409);
     if (result.code === 'COOLDOWN') return reply({ error: 'SHARE_COOLDOWN', nextAt: Number(result.nextAt || 0), balance: Number(result.balance || 0) }, 409);
     const state = await getState(userId);
     return reply({ ...state, rewarded: true, reward: SHARE_TASK_REWARD });
@@ -1377,12 +1456,12 @@ async function handleAction(request, action) {
   if (action === 'open-case') {
     const prize = pickPrize();
     const prizeJson = JSON.stringify(prize);
-    const script = `
+    const script = ledger + `
       local bal = tonumber(redis.call('HGET', KEYS[1], 'balance') or '0')
       local pending = redis.call('HGET', KEYS[1], 'pending')
       if pending and pending ~= '' then return -2 end
       if bal < tonumber(ARGV[1]) then return -1 end
-      redis.call('HINCRBY', KEYS[1], 'balance', -tonumber(ARGV[1]))
+      change(KEYS[1], -tonumber(ARGV[1]), 'box')
       redis.call('HINCRBY', KEYS[1], 'opened', 1)
       if ARGV[3] == '1' then
         redis.call('HDEL', KEYS[1], 'pending')
@@ -1405,7 +1484,7 @@ async function handleAction(request, action) {
     const now = Date.now();
     const rewardType = prize.type === 'stars' ? 'stars' : 'gift';
     const rewardAmount = Number(prize.dailyStars || 0);
-    const script = `
+    const script = ledger + `
       local now = tonumber(ARGV[1])
       local cooldown = tonumber(ARGV[2])
       local rewardType = ARGV[3]
@@ -1428,7 +1507,7 @@ async function handleAction(request, action) {
       redis.call('HINCRBY', KEYS[1], 'opened', 1)
 
       if rewardType == 'stars' then
-        redis.call('HINCRBY', KEYS[1], 'balance', rewardAmount)
+        change(KEYS[1], rewardAmount, 'daily')
       else
         redis.call('HSET', KEYS[1], 'pending', prizeJson)
       end
@@ -1461,11 +1540,11 @@ async function handleAction(request, action) {
   }
 
   if (action === 'sell-pending') {
-    const script = `
+    const script = ledger + `
       local pending = redis.call('HGET', KEYS[1], 'pending')
       if not pending or pending == '' then return -1 end
       local prize = cjson.decode(pending)
-      redis.call('HINCRBY', KEYS[1], 'balance', tonumber(prize.price))
+      change(KEYS[1], tonumber(prize.price), 'sale')
       redis.call('HINCRBY', KEYS[1], 'sold', 1)
       redis.call('HDEL', KEYS[1], 'pending')
       return tonumber(prize.price)
@@ -1479,7 +1558,7 @@ async function handleAction(request, action) {
     const itemId = String(body.id || '');
     if (!/^[a-f0-9]{16}$/.test(itemId)) return reply({ error: 'BAD_ITEM' }, 400);
 
-    const script = `
+    const script = ledger + `
       local invRaw = redis.call('HGET', KEYS[1], 'inventory') or '[]'
       local inv = cjson.decode(invRaw)
       local found = nil
@@ -1492,12 +1571,22 @@ async function handleAction(request, action) {
         end
       end
       if not found then return -1 end
+      for _,item in ipairs(out) do if item.id == found.id then return -2 end end
+      local rows = cjson.decode(redis.call('HGET', KEYS[1], 'withdrawals') or '[]')
+      for _,row in ipairs(rows) do
+        if row.gift and row.gift.id == found.id and row.status ~= 'rejected' then return -2 end
+      end
+      if not tonumber(found.price) or tonumber(found.price) <= 0 then return -2 end
       redis.call('HSET', KEYS[1], 'inventory', cjson.encode(out))
-      redis.call('HINCRBY', KEYS[1], 'balance', tonumber(found.price))
+      change(KEYS[1], tonumber(found.price), 'sale')
       redis.call('HINCRBY', KEYS[1], 'sold', 1)
       return tonumber(found.price)
     `;
     const result = Number(await redis(['EVAL', script, 1, userKey(userId), itemId]));
+    if (result === -2) {
+      await moderation.alert(userId,'Продажа заблокирована из-за конфликта данных подарка');
+      return reply({error:'GIFT_CONFLICT'},409);
+    }
     if (result < 0) return reply({ error: 'ITEM_NOT_FOUND' }, 404);
     return reply(await getState(userId));
   }
@@ -1508,6 +1597,7 @@ async function handleAction(request, action) {
     if (!/^[a-f0-9]{16}$/.test(itemId)) return reply({ error: 'BAD_ITEM' }, 400);
     const req = await createWithdrawal(user, itemId, request);
     if (!req) return reply({ error: 'ITEM_NOT_FOUND' }, 404);
+    if (req.error) return reply({error:'WITHDRAW_'+req.error},409);
     return reply(await getState(userId));
   }
 
@@ -1516,12 +1606,12 @@ async function handleAction(request, action) {
     if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
     const prize = pickPremiumPrize();
     const prizeJson = JSON.stringify(prize);
-    const script = `
+    const script = ledger + `
       local bal = tonumber(redis.call('HGET', KEYS[1], 'balance') or '0')
       local pending = redis.call('HGET', KEYS[1], 'pending')
       if pending and pending ~= '' then return -2 end
       if bal < tonumber(ARGV[1]) then return -1 end
-      redis.call('HINCRBY', KEYS[1], 'balance', -tonumber(ARGV[1]))
+      change(KEYS[1], -tonumber(ARGV[1]), 'premium')
       redis.call('HINCRBY', KEYS[1], 'opened', 1)
       if ARGV[3] == '1' then
         redis.call('HDEL', KEYS[1], 'pending')
