@@ -303,6 +303,45 @@ body.game-focus .top{display:none}
 #uRows a{display:flex;justify-content:space-between;gap:6px;text-decoration:none;color:#e5eaff;padding:12px 0;border-top:1px solid #ffffff17;font-size:14px}
 #uRows b{white-space:nowrap;color:#ffda8b}
 </style>
+<style>
+#upBox{background:radial-gradient(ellipse at 50% 22%,#38376688,transparent 42%),radial-gradient(#ffffff33 .8px,transparent 1px) 2px 7px/57px 49px,#16192b;border:1px solid #30344e;padding:12px;margin:0 auto 38px;max-width:540px;color:#fafbff;border-radius:22px;font:14px system-ui}
+#upBox button,#upBox select{cursor:pointer}
+.uHead,.uBar,#uQuick,.uOdds{display:flex;align-items:center;gap:8px}
+.uHead{justify-content:space-between}
+.uHead em,#uChance,#uFactor{color:#ffda6a}
+#upBox #uMode{width:auto;margin:0;padding:7px;border-radius:12px;font-size:12px;background:#292d45}
+#upBox #uDial{width:148px;height:148px;margin:8px auto 12px;background:conic-gradient(#ffcf48 var(--chance,0%),#363950 0);box-shadow:0 0 0 5px #11142a,0 0 0 6px #535678,0 0 25px #757bff33}
+#upBox #uPrize{width:130px;height:130px;background:radial-gradient(#484887,#1a1e36 68%);font-size:66px;border:1px solid #646791;box-shadow:inset 0 0 15px #070b21;text-shadow:0 7px 15px #080c29}
+#upBox #uDot:before{clip-path:polygon(50% 100%,0 0,100% 0);width:17px;height:18px;background:#fff9cc;border-radius:1px}
+.uOdds{justify-content:center;font-weight:650;color:#c6cce3;margin-bottom:8px}
+#uChance{font-size:23px;font-weight:900}
+.uPair{display:grid;grid-template-columns:1fr 1fr;gap:10px;position:relative}
+.uPair:after{content:'➜';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#222740;padding:6px;border:2px solid #131528;border-radius:50%;pointer-events:none}
+.uPair label{min-width:0;position:relative;padding:9px 12px 10px;color:#c0c8e3;background:linear-gradient(145deg,#404968,#23283e);border:1px solid #616887;border-radius:15px;font-size:11px;font-weight:650}
+.uPair label:last-child{background:linear-gradient(135deg,#43396b,#242140);border-color:#8973ec}
+.uPair label:focus-within{outline:2px solid #ffe075}
+#upBox .uPair select{position:absolute;inset:0;opacity:0;height:100%;margin:0}
+.uPair span{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 6px;align-items:center;min-height:48px;color:white;font-size:13px}
+.uPair span em{font-style:normal;font-size:clamp(22px,7vw,35px);grid-row:span 2}
+.uPair b{overflow-wrap:anywhere;line-height:1.1}
+.uPair strong{color:#ffdc73;font-size:12px}
+#upBox #uQuick button,#upBox #uClose{width:auto;background:#292e47;font-size:13px;padding:8px 12px;margin:9px 0}
+#upBox #uQuick #uAll{background:none;border:none;color:#ffda67;margin-left:auto;padding:6px 0}
+#uFactor{font-weight:800;min-width:72px;text-align:center;background:#342f35;border-radius:10px;padding:6px}
+#upBox #uSlide{min-width:0;padding:0;accent-color:#ffce4e}
+#uRail{display:flex;gap:7px;overflow:auto;padding:8px 0;scrollbar-width:thin}
+#upBox .uTile{background:linear-gradient(165deg,#363b5a,#20243e);margin:0;padding:6px 3px;border-radius:12px;font-size:11px;overflow-wrap:anywhere}
+#uRail .uTile{flex:0 0 73px}
+.uTile span{display:block;font-size:26px}
+.uTile b{display:block;color:#ffdf80}
+#upBox button.uTile[aria-pressed=true]{border-color:#ffda60;background:#514539}
+#upBox #uGo,#uAgain button{background:linear-gradient(#ffe68c,#ffbd35);color:#281c0e;font-size:17px;font-weight:850;margin:6px 0 10px;box-shadow:0 5px 18px #e9a74419}
+#uResult{margin:3px 0;font-weight:650}
+#uPicker{width:min(92vw,470px);background:#191d30;color:white;border:1px solid #575f83;border-radius:22px;max-height:82vh}
+#uPicker::backdrop{background:#060917cc}
+#uList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:53vh;overflow:auto}
+#upBox [hidden]{display:none!important}
+</style>
 </head>
 <body>
 <div class="app">
@@ -338,15 +377,24 @@ body.game-focus .top{display:none}
   <div class="gameFocusBar" id="gameFocusBar"><button class="gameFocusBack" id="gameBack">‹ Назад</button><div class="gameFocusTitle" id="gameFocusTitle">Игра</div><button type="button" class="lionSound">🔇</button></div>
   <h2 class="gamesTitle">🎮 ИГРЫ</h2><div class="gameCard"><div class="gameIcon">💠</div><div class="gameInfo"><h3>Апгрейд</h3><p>Сравни подарки и проверь шанс улучшения.</p><button class="playBtn" id="uOpen">Открыть</button></div></div>
 <section id="upBox" class="upCard">
-<strong>Апгрейд подарков</strong><label><select id="uMode" aria-label="Режим"><option value="real">Мой инвентарь</option><option value="demo">Демо без списаний</option></select></label>
-<div id="uDial"><b id="uChance"></b><i id="uDot"></i></div>
-<label>Твой подарок<select id="uFrom"></select></label>
-<label>Желаемый подарок<select id="uTo"></select></label>
+<div class="uHead"><strong>LION <em>UP</em></strong><select id="uMode" aria-label="Режим"><option value="real">Мой инвентарь</option><option value="demo">Демо без списаний</option></select></div>
+<div id="uDial"><b id="uPrize">🎁</b><i id="uDot"></i></div>
+<div class="uOdds">Шанс улучшения <strong id="uChance"></strong></div>
+<div class="uPair">
+<label>Ваш подарок<span id="uLeft"></span><select id="uFrom" aria-label="Ваш подарок"></select></label>
+<label>Цель<span id="uRight"></span><select id="uTo" aria-label="Желаемый подарок"></select></label>
+</div>
+<div id="uQuick"><button>×2</button><button>×4</button><button>×8</button><button id="uAll">Все подарки ↗</button></div>
+<div class="uBar"><output id="uFactor"></output><input id="uSlide" type="range" min="0" step="1" aria-label="Цена цели"></div>
+<div id="uRail"></div>
 <div id="uResult" role="status"></div>
-<small id="uRisk"></small>
-<button id="uGo">Попробовать</button>
+<button id="uGo">Улучшить</button>
 <div id="uAgain" hidden><button type="button">Новая попытка</button></div>
+<small id="uRisk"></small>
+<dialog id="uPicker"><div class="uHead"><strong>Выберите цель</strong><button id="uClose" aria-label="Закрыть">✕</button></div>
+<input id="uQuery" type="search" placeholder="Название или цена в ⭐"><div id="uList"></div></dialog>
 </section>
+
 <div class="gameCard"><div class="gameIcon"><svg aria-hidden="true" width="72" height="72" viewBox="0 0 100 100"><defs><linearGradient id="arena-gold" x2="25%" y2="100%"><stop offset="0" stop-color="#fffbc2"/><stop offset="0.3333333333333333" stop-color="#ffcb45"/><stop offset="0.6666666666666666" stop-color="#ec730d"/><stop offset="1" stop-color="#ffbc32"/></linearGradient><linearGradient id="arena-ice" x2="25%" y2="100%"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#bdeeff"/><stop offset="1" stop-color="#598ee5"/></linearGradient><linearGradient id="arena-pink" x2="25%" y2="100%"><stop offset="0" stop-color="#ffb5fa"/><stop offset="0.5" stop-color="#fb4696"/><stop offset="1" stop-color="#9c1555"/></linearGradient><linearGradient id="arena-violet" x2="25%" y2="100%"><stop offset="0" stop-color="#d5bfff"/><stop offset="0.5" stop-color="#875aff"/><stop offset="1" stop-color="#38208c"/></linearGradient><linearGradient id="arena-dark" x2="25%" y2="100%"><stop offset="0" stop-color="#7786bd"/><stop offset="0.5" stop-color="#303560"/><stop offset="1" stop-color="#0e122c"/></linearGradient><linearGradient id="arena-blue" x2="25%" y2="100%"><stop offset="0" stop-color="#d5ffff"/><stop offset="0.5" stop-color="#2ae2ff"/><stop offset="1" stop-color="#3152ea"/></linearGradient><radialGradient id="arena-halo"><stop stop-color="#6b4631"/><stop offset="1" stop-color="#161329"/></radialGradient><linearGradient id="arena-steel"><stop stop-color="#7796c8"/><stop offset=".19" stop-color="#f5fdff"/><stop offset=".45" stop-color="#fff"/><stop offset=".49" stop-color="#c7d8fa"/><stop offset=".8" stop-color="#93a9d4"/><stop offset="1" stop-color="#59658e"/></linearGradient><linearGradient id="arena-fin" x2="90%" y2="45%"><stop stop-color="#dfc2ff"/><stop offset=".5" stop-color="#8559ff"/><stop offset="1" stop-color="#4426ac"/></linearGradient><linearGradient id="arena-jet" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".28" stop-color="#38fcff"/><stop offset=".7" stop-color="#2884ff"/><stop offset="1" stop-color="#663dff"/></linearGradient></defs><ellipse cx="50" cy="64" rx="46" ry="26" fill="#342875" stroke="#7b5dff" stroke-width="4"/><ellipse cx="50" cy="58" rx="46" ry="26" fill="#1f1947" stroke="#ccbaff" stroke-width="3"/><path stroke="#8c68ed" fill="none" d="M12 58H88M50 34V82"/><circle cx="28" cy="55" r="17" fill="url(#arena-blue)"/><circle cx="72" cy="55" r="17" fill="url(#arena-pink)"/><path fill="#fff" d="M49 41 56 52 51 52 55 67 43 51 48 51Z"/><g transform="translate(28 -2) scale(.44)"><path fill="url(#arena-gold)" stroke="#ffe391" stroke-width="2" d="M17 78 6 27 32 48 50 13 68 48 94 27 83 78Q50 88 17 78Z"/>
 <path fill="#fff4a2" d="M10 33 32 50 23 66ZM33 49 50 16 50 30 39 52ZM69 49 91 33 77 66Z"/>
 <path fill="#bd4e10" d="M16 66Q50 75 84 66L83 71Q50 80 17 71Z"/>
@@ -1128,8 +1176,60 @@ const upgrader=(()=>{
  const label=g=>g.emoji+' '+g.name+' · '+g.price.toLocaleString('ru-RU')+' ⭐ · '+giftRank(g)[0];
  const getSource=()=>demo()?baseGifts.find(g=>g.key===from.value):inventory.find(g=>g.id===from.value);
  const getTarget=()=>choices.find(g=>g.key===to.value);
+ const slide=$('uSlide'),rail=$('uRail'),picker=$('uPicker');
+ const icons={'lol-pop':'🍭','victory-medal':'🏅','mood-pack':'🎒','lunar-snake':'🐍','chill-flame':'🔥','plush-pepe':'🐸','heart-locket':'💖','ice-cream':'🍦','durovs-cap':'🧢','magic-potion':'🧪'};
+ function icon(g){return g?(icons[g.slug]||g.emoji):'🎁'}
+ function paintCard(id,g){
+  const p=$(id),symbol=document.createElement('em'),name=document.createElement('b'),price=document.createElement('strong');
+  symbol.textContent=icon(g);name.textContent=g?g.name:'Пусто';price.textContent=g?g.price.toLocaleString('ru-RU')+' ⭐':'—';
+  p.replaceChildren(symbol,name,price)
+ }
+ let available=[];
+ function choose(i){
+  if(working||to.disabled||!available[i])return;
+  to.selectedIndex=i;preview()
+ }
+ function tile(g,i){
+  const btn=document.createElement('button'),pic=document.createElement('span'),cost=document.createElement('b');
+  btn.className='uTile';pic.textContent=icon(g);cost.textContent=g.price.toLocaleString('ru-RU')+' ⭐';
+  btn.append(pic,g.name,cost);btn.setAttribute('aria-pressed',String(i===to.selectedIndex));
+  btn.onclick=()=>{if(picker.open)picker.close();choose(i)};
+  return btn
+ }
+ function list(){
+  const q=$('uQuery').value.toLowerCase().replace(/\s/g,'');
+  const box=$('uList');box.replaceChildren();
+  available.forEach((g,i)=>{if(g.name.toLowerCase().replace(/\s/g,'').includes(q)||String(g.price).includes(q))box.append(tile(g,i))});
+  if(!box.children.length)box.textContent='Не найдено'
+ }
+ $('uAll').onclick=()=>{
+  if(working||to.disabled)return;
+  if(!available.length){mode.value='demo';restart();return}
+  $('uQuery').value='';list();picker.showModal()
+ };
+ $('uClose').onclick=()=>picker.close();
+ $('uQuery').oninput=list;
+ slide.oninput=()=>choose(Number(slide.value));
+ [2,4,8].forEach((x,i)=>$('uQuick').children[i].onclick=()=>{
+  if(!available.length)return;
+  const goal=getSource().price*x;
+  choose(available.reduce((best,g,j)=>Math.abs(g.price-goal)<Math.abs(available[best].price-goal)?j:best,0))
+ });
+ function renderPicker(a,b){
+  paintCard('uLeft',a);paintCard('uRight',b);$('uPrize').textContent=icon(b);
+  $('uFactor').textContent=a&&b?'×'+(b.price/a.price).toLocaleString('ru-RU',{maximumFractionDigits:2}):'—';
+  slide.max=Math.max(0,available.length-1);slide.value=Math.max(0,to.selectedIndex);
+  slide.disabled=!b;
+  $('uAll').textContent=b?'Все подарки ↗':'Открыть демо';
+  for(const el of [...$('uQuick').children].slice(0,3))el.disabled=!b;
+  rail.replaceChildren(...available.map(tile));
+  const active=rail.children[to.selectedIndex];
+  if(active)rail.scrollLeft=active.offsetLeft-rail.firstElementChild.offsetLeft-rail.clientWidth/2+active.offsetWidth/2
+ }
+
  function preview(){
   const a=getSource(),b=getTarget();
+  renderPicker(a,b);
   const pct=a&&b?a.price*100/b.price:0;
   $('uDial').style.setProperty('--chance',pct+'%');
   $('uChance').textContent=pct?pct.toLocaleString('ru-RU',{maximumFractionDigits:4})+'%':'—';
@@ -1142,7 +1242,8 @@ const upgrader=(()=>{
  }
  function targets(){
   const a=getSource();
-  to.replaceChildren(...choices.filter(g=>a&&g.price>a.price&&(demo()||!g.withdrawOnly||allowNFT)).map(g=>new Option(label(g),g.key)));
+  available=choices.filter(g=>a&&g.price>a.price&&(demo()||!g.withdrawOnly||allowNFT)).sort((x,y)=>x.price-y.price);
+  to.replaceChildren(...available.map(g=>new Option(label(g),g.key)));
   preview()
  }
  function reset(){
@@ -1158,6 +1259,7 @@ const upgrader=(()=>{
   if(working||!a||!b||a.price>=b.price)return;
   if(!practice&&!confirm(label(a)+' → '+label(b)+'\nШанс успеха '+$('uChance').textContent+'. При неудаче '+a.name+' сгорит. Отменить попытку нельзя.'+(b.withdrawOnly?' NFT выдаётся вручную по заявке.':'')+'\nПродолжить?'))return;
   working=go.disabled=from.disabled=to.disabled=mode.disabled=true;
+  slide.disabled=true;rail.inert=$('uQuick').inert=true;
   $('uResult').textContent='Определяем результат…';
   let message='';
   try{
@@ -1171,6 +1273,7 @@ const upgrader=(()=>{
    const end='rotate('+(1080+roll*360)+'deg)';
    if(dot.animate)await dot.animate([{transform:'rotate(0deg)'},{transform:end}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:2200,easing:'cubic-bezier(.14,.68,.21,1)'}).finished.catch(()=>{});
    dot.style.transform=end;
+   if($('uPrize').animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)$('uPrize').animate(won?[{transform:'scale(.7)'},{transform:'scale(1.12)'},{transform:'scale(1)'}]:[{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'translateX(0)'}],{duration:360});
    message=(practice?'Демо · ':'')+(won?'Получено '+b.emoji+' '+b.name+(b.withdrawOnly&&!practice?' · Подарки → Вывести':''):'Неудача'+(practice?'':' · '+a.name+' сгорел'));
    lionSound.fx(won?'prize':'miss')
   }catch(err){
@@ -1178,10 +1281,10 @@ const upgrader=(()=>{
    await refreshState()
   }finally{
    working=from.disabled=to.disabled=mode.disabled=false;
-   if(practice)go.disabled=false;
+   if(practice){go.disabled=slide.disabled=false;rail.inert=$('uQuick').inert=false}
    else{
     go.disabled=true;
-    $('uAgain').hidden=false;
+    go.hidden=true;$('uAgain').hidden=false;
     from.disabled=to.disabled=true;
    }
    $('uResult').textContent=message
@@ -1189,6 +1292,7 @@ const upgrader=(()=>{
  };
  function restart(){
   if(working)return;
+  rail.inert=$('uQuick').inert=false;go.hidden=false;
   $('uAgain').hidden=true;
   from.disabled=to.disabled=false;
   reset()
