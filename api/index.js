@@ -36,7 +36,7 @@ const PREMIUM_PRIZES = [
 ];
 
 const TASK_REWARD = 5;
-const SHARE_TASK_REWARD = 5;
+const SHARE_TASK_REWARD = 2;
 const SHARE_TASK_COOLDOWN_MS = 12 * 60 * 60 * 1000;
 const TASKS = {
   channel: { chatId: '@Liongiftsnews', field: 'task_channel' },

@@ -76,8 +76,11 @@ for row in sys.stdin:
   await click('mod:free:7');
   await call('claim-share-task',{},409);
   await call('prepare-share-task');
-  await call('claim-share-task');
+  const share=await call('claim-share-task');
+  assert.equal(share.reward,2);
+  assert.equal(share.balance,12);
   await call('claim-share-task',{},409);
+  assert.equal(await cmd('HGET',u,'balance'),'12');
   await click('mod:history:7');
   assert.match(messages.at(-1).text,/Пополнение/);
   const gift={id:'0123456789abcdef',price:15,name:'Gift'};
