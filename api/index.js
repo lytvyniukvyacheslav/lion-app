@@ -1,3 +1,4 @@
+import {sharedArena} from '../lib/arena.js';
 import {sharedRocket} from '../lib/flight.js';
 import {controls, ledger} from '../lib/control.js';
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -1216,13 +1217,19 @@ async function handleAction(request, action) {
     await moderation.alert(userId, 'Запрос к административной команде без прав');
     return reply({error:'FORBIDDEN'},403);
   }
-  const read = ['state','rocket-status','admin-list-payments','admin-list-promos'].includes(action);
+  const read = ['state','arena-status','rocket-status','admin-list-payments','admin-list-promos'].includes(action);
   if (request.method !== (read ? 'GET' : 'POST')) return reply({error:'METHOD'},405);
   const bucket = action.startsWith('admin-') ? 'admin' : read ? 'read' : 'write';
   const denied = await moderation.check(userId,bucket,read ? 120 : bucket === 'admin' ? 10 : 40);
   if (denied) return reply({error:denied},denied==='BLOCKED'?403:429);
 
+  if (['arena-status','arena-join','admin-arena-fund'].includes(action)) {
+    const result=await sharedArena(redis,user,action.split('-').pop(),read?{}:await readObject(request),userId===ADMIN_TELEGRAM_ID);
+    return reply(result,result.error?409:200);
+  }
+
   if (action === 'state') {
+    if (await redis(['EXISTS','lion:arena:v1:room'])) await sharedArena(redis,user,'status');
     // A returning bettor may have reached an automatic exit with the app closed.
     if (await redis(['HEXISTS','lion:flight:v1:seats',userKey(userId)])) {
       await sharedRocket(redis,user,'status',{},ROCKET_GROWTH,generateCrashAt());
