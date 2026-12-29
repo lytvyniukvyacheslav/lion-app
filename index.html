@@ -263,6 +263,9 @@ body.game-focus .top{display:none}
 #rocketBox .rocketStage{height:clamp(232px,35vh,340px)!important}
 #rocketBox #rocketMult{font-size:clamp(34px,11vw,52px)!important}
 #rocketBox .rocketActions button{font-size:clamp(11px,3.3vw,15px)!important}
+</style><style>
+.minesFunds{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0 0;padding:10px 13px;border:1px solid #344274;border-radius:14px;background:#0a1126;color:#c5d1eb;font-size:14px;font-weight:600}
+.minesFunds strong{color:#ffda7c;font-size:17px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}
 </style></head>
 <body>
 <div class="app">
@@ -330,6 +333,7 @@ body.game-focus .top{display:none}
     <div class="minesHead"><div><h3>💣 Мины 3×3</h3><div class="minesSub">Открой ячейки и избегай мин</div></div><div class="pill" id="minesChance">88%</div></div>
     <div class="minesOdds" id="minesOdds"><span>x1.00</span><span>x1.12</span><span>x1.28</span><span>x1.50</span><span>x1.80</span></div>
     <div class="minesGrid" id="minesGrid"></div>
+    <div class="minesFunds">Баланс<strong id="minesBalance" role="status" aria-label="Баланс">—</strong></div>
     <div class="minesControls">
       <div class="minesControl"><small>Ставка</small><div class="minesBetInputWrap"><input id="minesBetInput" class="minesBetInput" type="number" inputmode="numeric" min="1" max="10000" step="1" value="10" aria-label="Ставка от 1 до 10000"><span class="minesBetStar">⭐</span></div><div class="minesBetPicks"><button class="minesBetPick active" data-mines-bet="10">10</button><button class="minesBetPick" data-mines-bet="50">50</button><button class="minesBetPick" data-mines-bet="100">100</button><button class="minesBetPick" data-mines-bet="max">MAX</button></div></div>
       <div class="minesControl"><small>Мины</small><div class="mineCountSimple"><strong>💣</strong><b>1</b></div></div>
@@ -854,6 +858,7 @@ const MINES_LION="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAM0AAADNCAIAAACU
 function renderRocketAxis(){const a=$('rocketAxis');if(a&&!a.dataset.ready){a.innerHTML=Array.from({length:15},(_,i)=>`<span>x${i+1}</span>`).join('');a.dataset.ready='1'}}
 function minesFairMult(mineCount,opened){if(opened<=0)return 1;let m=1;for(let i=0;i<opened;i++)m*=(9-i)/(9-mineCount-i);return Math.floor(m*100)/100}
 function renderMines(){
+  $('minesBalance').textContent=balance.toLocaleString('ru-RU')+' ⭐';
   const count=1;
   const openedArr=(mines?.opened||[]).map(Number);
   const opened=new Set(openedArr);
