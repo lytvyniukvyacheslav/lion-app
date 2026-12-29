@@ -1,3 +1,6 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { allowRequest, readObject, refundStarsPayment } from './index.js';
+
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const REFUND_ADMIN_SECRET = process.env.REFUND_ADMIN_SECRET || '';
 
@@ -34,71 +37,22 @@ async function handler(request) {
     return json({ ok: false, error: 'REFUND_ADMIN_SECRET_NOT_CONFIGURED' }, 500);
   }
 
-  let body;
   try {
-    body = await request.json();
-  } catch {
-    return json({ ok: false, error: 'INVALID_JSON' }, 400);
-  }
-
-  const suppliedSecret = getSecret(request) ||
-    (typeof body?.secret === 'string' ? body.secret : '');
-  if (!suppliedSecret || suppliedSecret !== REFUND_ADMIN_SECRET) {
-    return json({ ok: false, error: 'UNAUTHORIZED' }, 401);
-  }
-
-  const userId = Number(body?.user_id);
-  const chargeId = String(body?.telegram_payment_charge_id || '').trim();
-
-  if (!Number.isSafeInteger(userId) || userId <= 0) {
-    return json({ ok: false, error: 'INVALID_USER_ID' }, 400);
-  }
-
-  if (!chargeId) {
-    return json({ ok: false, error: 'MISSING_TELEGRAM_PAYMENT_CHARGE_ID' }, 400);
-  }
-
-  try {
-    const response = await fetch(
-      `https://api.telegram.org/bot${BOT_TOKEN}/refundStarPayment`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          user_id: userId,
-          telegram_payment_charge_id: chargeId,
-        }),
-      }
-    );
-
-    const result = await response.json();
-
-    if (!response.ok || !result?.ok) {
-      return json(
-        {
-          ok: false,
-          error: 'TELEGRAM_REFUND_FAILED',
-          telegram: result,
-        },
-        502
-      );
+    const body = await readObject(request);
+    const secret = getSecret(request) || (typeof body.secret === 'string' ? body.secret : '');
+    const digest = value => createHash('sha256').update(value).digest();
+    if (!secret || !timingSafeEqual(digest(secret), digest(REFUND_ADMIN_SECRET))) {
+      return json({ok:false,error:'UNAUTHORIZED'},401);
     }
-
-    return json({
-      ok: true,
-      refunded: true,
-      user_id: userId,
-      telegram_payment_charge_id: chargeId,
-    });
+    if (!await allowRequest('refund', 5)) return json({ok:false,error:'RATE_LIMIT'},429);
+    const result = await refundStarsPayment(body.user_id, body.telegram_payment_charge_id);
+    if (result.error) return json({ok:false,error:result.error},409);
+    return json(result);
   } catch (error) {
-    return json(
-      {
-        ok: false,
-        error: 'REFUND_REQUEST_FAILED',
-        message: error instanceof Error ? error.message : String(error),
-      },
-      500
-    );
+    if (error.message === 'BODY_LIMIT') return json({ok:false,error:'BODY_LIMIT'},413);
+    if (error.message === 'INVALID_JSON') return json({ok:false,error:'INVALID_JSON'},400);
+    console.error('Refund failed');
+    return json({ok:false,error:'REFUND_REQUEST_FAILED'},500);
   }
 }
 

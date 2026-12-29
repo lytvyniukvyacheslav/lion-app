@@ -61,6 +61,31 @@ const DAILY_PRIZES = [
   { key: 'daily-bear', type: 'gift', name: 'Мишка', price: 15, chance: 6.25, emoji: '🧸' },
 ];
 
+export async function readObject(request, limit = 16384) {
+  if (Number(request.headers.get('content-length')) > limit) throw new Error('BODY_LIMIT');
+  const chunks = [];
+  let size = 0;
+  if (request.body) {
+    for await (const chunk of request.body) {
+      size += chunk.length;
+      if (size > limit) throw new Error('BODY_LIMIT');
+      chunks.push(chunk);
+    }
+  }
+  if (!size) return {};
+  try {
+    const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    if (body && typeof body === 'object' && !Array.isArray(body)) return body;
+  } catch {}
+  throw new Error('INVALID_JSON');
+}
+
+export async function allowRequest(key, limit) {
+  const script = "local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],10) end; return n";
+  const count = await redis(['EVAL',script,1,'lion:rate:' + key]);
+  return Number.isSafeInteger(count) && count > 0 && count <= limit;
+}
+
 function reply(data, status = 200) {
   return Response.json(data, {
     status,
@@ -79,16 +104,16 @@ function safeHexEqual(a, b) {
 }
 
 function verifyInitData(raw) {
-  if (!BOT_TOKEN || !raw) throw new Error('UNAUTHORIZED');
+  if (!BOT_TOKEN || !raw || raw.length > 16384) throw new Error('UNAUTHORIZED');
 
   const params = new URLSearchParams(raw);
   const receivedHash = params.get('hash');
-  if (!receivedHash) throw new Error('UNAUTHORIZED');
+  if (params.size !== new Set(params.keys()).size || !/^[a-f0-9]{64}$/.test(receivedHash || '')) throw new Error('UNAUTHORIZED');
   params.delete('hash');
 
   const authDate = Number(params.get('auth_date') || 0);
   const now = Math.floor(Date.now() / 1000);
-  if (!authDate || Math.abs(now - authDate) > 24 * 60 * 60) {
+  if (!Number.isSafeInteger(authDate) || authDate > now + 60 || now - authDate > 24 * 60 * 60) {
     throw new Error('EXPIRED');
   }
 
@@ -111,7 +136,7 @@ function verifyInitData(raw) {
   const userRaw = params.get('user');
   if (!userRaw) throw new Error('NO_USER');
   const user = JSON.parse(userRaw);
-  if (!user?.id) throw new Error('NO_USER');
+  if (!Number.isSafeInteger(user?.id) || user.id <= 0) throw new Error('NO_USER');
   return user;
 }
 
@@ -173,7 +198,11 @@ function webhookSecret() {
 function productionOrigin(request) {
   const production = process.env.VERCEL_PROJECT_PRODUCTION_URL;
   if (production) return `https://${production}`;
-  return new URL(request.url).origin;
+  const configured = process.env.TELEGRAM_WEBHOOK_ORIGIN;
+  if (!configured) throw new Error('WEBHOOK_ORIGIN_REQUIRED');
+  const url = new URL(configured);
+  if (url.protocol !== 'https:' || url.username || url.password) throw new Error('WEBHOOK_ORIGIN_INVALID');
+  return url.origin;
 }
 
 async function ensureWebhook(request) {
@@ -557,7 +586,7 @@ async function claimTask(userId, taskId) {
       user_id: userId,
     });
   } catch (error) {
-    console.error('Task membership check failed:', taskId, error);
+    console.error('Task membership check failed:', taskId);
     return { error: 'TASK_CHECK_FAILED' };
   }
 
@@ -695,10 +724,10 @@ async function listRecentPayments(limit = 50) {
   return payments;
 }
 
-async function refundStarsPayment(targetUserId, chargeId, fallbackAmount = 0) {
+export async function refundStarsPayment(targetUserId, chargeId) {
   targetUserId = Number(targetUserId);
   chargeId = String(chargeId || '').trim();
-  fallbackAmount = Math.floor(Number(fallbackAmount || 0));
+
 
   if (!Number.isSafeInteger(targetUserId) || targetUserId <= 0) {
     return { error: 'INVALID_USER_ID' };
@@ -715,7 +744,14 @@ async function refundStarsPayment(targetUserId, chargeId, fallbackAmount = 0) {
     return { error: 'PAYMENT_USER_MISMATCH' };
   }
 
-  const amount = Math.floor(Number(stored?.amount || fallbackAmount || 0));
+  if (!stored || stored.chargeId !== chargeId || stored.currency !== 'XTR' ||
+      stored.userId !== targetUserId || !TOPUPS.has(stored.amount)) {
+    return {error:'PAYMENT_NOT_VERIFIED'};
+  }
+  const amount = stored.amount;
+  const lock = await redis(['SET', 'lion:refund-lock:' + chargeId, '1', 'NX', 'EX', 120]);
+  if (lock !== 'OK') return {error:'REFUND_PENDING'};
+  if (await redis(['GET', refundKey(chargeId)])) return {error:'ALREADY_REFUNDED'};
 
   // Telegram refunds the original Stars transaction using the charge ID.
   await telegram('refundStarPayment', {
@@ -737,7 +773,7 @@ async function refundStarsPayment(targetUserId, chargeId, fallbackAmount = 0) {
   // internal Lion balance. A negative balance is allowed if the credited
   // Stars had already been spent; this prevents a refunded payment from
   // leaving free in-app value behind.
-  if (amount > 0) {
+  {
     const script = `
       if redis.call('EXISTS', KEYS[1]) == 1 then
         return cjson.encode({code='ALREADY'})
@@ -757,6 +793,7 @@ async function refundStarsPayment(targetUserId, chargeId, fallbackAmount = 0) {
       JSON.stringify(updatedRecord),
     ]);
     const result = JSON.parse(raw);
+    if (result.code !== 'OK') return {error:'ALREADY_REFUNDED'};
     return {
       ok: true,
       refunded: true,
@@ -769,20 +806,6 @@ async function refundStarsPayment(targetUserId, chargeId, fallbackAmount = 0) {
     };
   }
 
-  // Legacy payment: Telegram can still refund it, but old code did not store
-  // the original top-up amount, so the Lion balance cannot be adjusted unless
-  // the admin supplies `amount` in the request.
-  await redis(['SET', refundKey(chargeId), JSON.stringify({ userId: targetUserId, chargeId, amount: 0, refundedAt })]);
-  if (stored) await redis(['SET', paymentKey(chargeId), JSON.stringify(updatedRecord)]);
-  return {
-    ok: true,
-    refunded: true,
-    user_id: targetUserId,
-    telegram_payment_charge_id: chargeId,
-    amount: 0,
-    balanceAdjusted: false,
-    refundedAt,
-  };
 }
 
 async function updateWithdrawal(requestId, status) {
@@ -871,9 +894,10 @@ async function handleAdminCallback(q) {
 
 async function handleWebhook(request) {
   const secret = request.headers.get('x-telegram-bot-api-secret-token') || '';
-  if (secret !== webhookSecret()) return reply({ ok: false }, 403);
+  if (!BOT_TOKEN || !/^[a-f0-9]{64}$/.test(secret) || !safeHexEqual(secret, webhookSecret())) return reply({ ok: false }, 403);
 
-  const update = await request.json();
+  const update = await readObject(request, 262144);
+  if (!Number.isSafeInteger(update.update_id)) return reply({error:'INVALID_UPDATE'},400);
 
   if (update.callback_query) {
     await handleAdminCallback(update.callback_query);
@@ -1211,6 +1235,13 @@ async function activatePromo(userId, rawCode) {
 async function handleAction(request, action) {
   const user = authUser(request);
   const userId = Number(user.id);
+  if (action.startsWith('admin-')) assertAdmin(userId);
+  const read = ['state','rocket-status','admin-list-payments','admin-list-promos'].includes(action);
+  if (request.method !== (read ? 'GET' : 'POST')) return reply({error:'METHOD'},405);
+  const bucket = action.startsWith('admin-') ? 'admin' : read ? 'read' : 'write';
+  if (!await allowRequest(bucket + ':' + userId, read ? 120 : bucket === 'admin' ? 10 : 40)) {
+    return reply({error:'RATE_LIMIT'},429);
+  }
 
   if (action === 'state') {
     return reply(await getState(userId));
@@ -1226,23 +1257,22 @@ async function handleAction(request, action) {
   if (action === 'admin-refund-stars') {
     assertAdmin(userId);
     if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
-    const body = await request.json().catch(() => ({}));
+    const body = await readObject(request);
     const result = await refundStarsPayment(
       body.user_id,
       body.telegram_payment_charge_id,
-      body.amount,
     );
     if (result.error === 'INVALID_USER_ID' || result.error === 'MISSING_TELEGRAM_PAYMENT_CHARGE_ID') {
       return reply({ error: result.error }, 400);
     }
-    if (result.error === 'PAYMENT_USER_MISMATCH') return reply({ error: result.error }, 409);
-    if (result.error === 'ALREADY_REFUNDED') return reply({ error: result.error }, 409);
+    if (result.error) return reply({ error: result.error }, 409);
+
     return reply(result);
   }
 
   if (action === 'activate-promo') {
     if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
-    const body = await request.json().catch(() => ({}));
+    const body = await readObject(request);
     const result = await activatePromo(userId, body.code);
     if (result.error) {
       const status = result.error === 'BAD_PROMO_CODE' ? 400 : result.error === 'PROMO_NOT_FOUND' ? 404 : 409;
@@ -1260,7 +1290,7 @@ async function handleAction(request, action) {
   if (action === 'admin-create-promo') {
     assertAdmin(userId);
     if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
-    const body = await request.json().catch(() => ({}));
+    const body = await readObject(request);
     const code = normalizePromoCode(body.code);
     const reward = Math.floor(Number(body.reward));
     const limit = Math.floor(Number(body.limit || 0));
@@ -1280,7 +1310,7 @@ async function handleAction(request, action) {
   if (action === 'admin-set-promo-active') {
     assertAdmin(userId);
     if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
-    const body = await request.json().catch(() => ({}));
+    const body = await readObject(request);
     const code = normalizePromoCode(body.code);
     if (!/^[A-Z0-9_-]{3,24}$/.test(code)) return reply({ error: 'BAD_PROMO_CODE' }, 400);
     const exists = await redis(['EXISTS', promoKey(code)]);
@@ -1290,7 +1320,7 @@ async function handleAction(request, action) {
   }
 
   if (action === 'create-invoice') {
-    const body = await request.json().catch(() => ({}));
+    const body = await readObject(request);
     const amount = Number(body.amount);
     if (!TOPUPS.has(amount)) return reply({ error: 'BAD_AMOUNT' }, 400);
 
@@ -1317,7 +1347,7 @@ async function handleAction(request, action) {
       const prepared = await prepareShareTaskMessage(userId);
       return reply({ preparedMessageId: prepared.id, expirationDate: Number(prepared.expiration_date || 0) });
     } catch (error) {
-      console.error('prepare share task failed:', error);
+      console.error('prepare share task failed:');
       return reply({ error: 'SHARE_PREPARE_FAILED' }, 502);
     }
   }
@@ -1332,7 +1362,7 @@ async function handleAction(request, action) {
 
   if (action === 'check-task') {
     if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
-    const body = await request.json().catch(() => ({}));
+    const body = await readObject(request);
     const taskId = String(body.task || '');
     const result = await claimTask(userId, taskId);
 
@@ -1445,7 +1475,7 @@ async function handleAction(request, action) {
   }
 
   if (action === 'sell-inventory') {
-    const body = await request.json().catch(() => ({}));
+    const body = await readObject(request);
     const itemId = String(body.id || '');
     if (!/^[a-f0-9]{16}$/.test(itemId)) return reply({ error: 'BAD_ITEM' }, 400);
 
@@ -1473,7 +1503,7 @@ async function handleAction(request, action) {
   }
 
   if (action === 'withdraw-gift') {
-    const body = await request.json().catch(() => ({}));
+    const body = await readObject(request);
     const itemId = String(body.id || '');
     if (!/^[a-f0-9]{16}$/.test(itemId)) return reply({ error: 'BAD_ITEM' }, 400);
     const req = await createWithdrawal(user, itemId, request);
@@ -1510,7 +1540,7 @@ async function handleAction(request, action) {
 
   if (action === 'mines-start') {
     if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
-    const body = await request.json().catch(() => ({}));
+    const body = await readObject(request);
     const result = await minesStart(userId, Number(body.bet), 1);
     if (result.error === 'BAD_BET' || result.error === 'BAD_MINES') return reply({ error: result.error }, 400);
     if (result.error === 'INSUFFICIENT_BALANCE') return reply({ error: result.error, balance: result.balance }, 402);
@@ -1520,7 +1550,7 @@ async function handleAction(request, action) {
 
   if (action === 'mines-open') {
     if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
-    const body = await request.json().catch(() => ({}));
+    const body = await readObject(request);
     const result = await minesOpen(userId, String(body.roundId || ''), Number(body.cell));
     if (result.error) return reply({ error: result.error }, 400);
     if (result.code === 'MINE') return reply({ code: 'MINE', mines: result.mines });
@@ -1530,14 +1560,14 @@ async function handleAction(request, action) {
 
   if (action === 'mines-cashout') {
     if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
-    const body = await request.json().catch(() => ({}));
+    const body = await readObject(request);
     const result = await minesCashout(userId, String(body.roundId || ''));
     if (result.code === 'OK') return reply(result);
     return reply({ error: result.code || 'MINES_ERROR' }, 409);
   }
 
   if (action === 'rocket-start') {
-    const body = await request.json().catch(() => ({}));
+    const body = await readObject(request);
     const result = await rocketStart(userId, Number(body.bet));
     if (result.error === 'BAD_BET') return reply({ error: result.error }, 400);
     if (result.error === 'INSUFFICIENT_BALANCE') return reply({ error: result.error }, 402);
@@ -1550,7 +1580,7 @@ async function handleAction(request, action) {
   }
 
   if (action === 'rocket-cashout') {
-    const body = await request.json().catch(() => ({}));
+    const body = await readObject(request);
     const roundId = String(body.roundId || '');
     if (!/^[a-f0-9]{16}$/.test(roundId)) return reply({ error: 'BAD_ROUND' }, 400);
     const result = await rocketCashout(userId, roundId);
@@ -1581,7 +1611,9 @@ export default {
         return reply({ error: 'UNAUTHORIZED' }, 401);
       }
       if (code === 'FORBIDDEN') return reply({ error: 'FORBIDDEN' }, 403);
-      console.error(error);
+      if (code === 'BODY_LIMIT') return reply({error:code},413);
+      if (code === 'INVALID_JSON') return reply({error:code},400);
+      console.error('Telegram handler failed');
       return reply({ error: 'SERVER_ERROR' }, 500);
     }
   },
