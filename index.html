@@ -1661,7 +1661,7 @@ const lionArena=(()=>{
    received=performance.now();
    const r=data.arena;
    if(balance!==data.balance){balance=data.balance;update()}
-   $('aPot').textContent='Банк '+(r.pot||0)+' ⭐'+(r.rules===2?' · комиссия 10%':'');
+   $('aPot').textContent='Банк '+(r.pot||0)+' ⭐'+(r.rules===2?' −10%':'');
    $('aBal').textContent='Баланс '+balance+' ⭐';
    $('aJoin').textContent=data.me?'Ставка принята':'Поставить ⭐';
    $('aAdmin').hidden=data.reserve===undefined;
@@ -1672,7 +1672,7 @@ const lionArena=(()=>{
     name.style.color=color(i);
     name.textContent=(i?i+' · ':'')+p.name+(i+1===data.me?' (вы)':'');
     const odds=100*(p.weight??p.bet)/(r.totalWeight??r.pot);
-    row.append(name,p.bet+' ⭐'+(i===0&&r.rules===2?' ×1,2 для шанса':'')+' · '+(odds<.01?'<0,01':odds>99.99&&odds<100?'>99,99':+odds.toFixed(2))+'%');
+    row.append(name,p.bet+' ⭐'+(i===0&&r.rules===2?' ×1,2':'')+' · '+(odds<.01?'<0,01':odds>99.99&&odds<100?'>99,99':+odds.toFixed(2))+'%');
     return row
    }));
    if(body||$('aError').textContent==='Нет связи. Повторяем…')$('aError').textContent='';
