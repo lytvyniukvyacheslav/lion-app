@@ -448,7 +448,7 @@ body.game-focus .top{display:none}
 <g fill="url(#arena-gold)" stroke="#fff0a9"><circle cx="6" cy="26" r="5"/><circle cx="94" cy="26" r="5"/><circle cx="50" cy="12" r="6"/></g></g></svg></div><div class="gameInfo"><h3>Lion Arena</h3><p>Общая арена · Один победитель.</p><button class="playBtn" id="openArena">Играть</button></div></div>
 <section id="arenaBox">
 <header><strong id="aPot">Lion Arena</strong><span id="aBal"></span></header>
-<details id="aTerms" hidden><summary id="aBrief"></summary><small id="aRules"></small></details>
+
 <canvas width="640" height="640" id="aRing"></canvas>
 <div id="aPhase" role="status"></div>
 <label><input id="aAmount" type="number" inputmode="numeric" min="1" max="10000" value="10" aria-label="Ставка"><button id="aJoin" disabled>Войти</button></label>
@@ -1661,12 +1661,7 @@ const lionArena=(()=>{
    received=performance.now();
    const r=data.arena;
    if(balance!==data.balance){balance=data.balance;update()}
-   $('aPot').textContent='Банк '+(r.pot||0)+' ⭐';
-   $('aTerms').hidden=!r;
-   $('aBrief').textContent=r?.rules===2?'Правила · Комиссия 10% · Ставка бота ×1,2 для шансов':'Правила';
-   $('aRules').textContent=!r?'':r.rules===2
-    ?'При расчёте шансов ставка бота считается на 20% больше. 10% банка в резерв бота при любом исходе, округление вниз. Сейчас приз '+r.prize+' ⭐, в резерв '+r.fee+' ⭐. Выплата может быть меньше ставки.'
-    :'Шансы пропорциональны ставкам. Победителю весь банк.';
+   $('aPot').textContent='Банк '+(r.pot||0)+' ⭐'+(r.rules===2?' · комиссия 10%':'');
    $('aBal').textContent='Баланс '+balance+' ⭐';
    $('aJoin').textContent=data.me?'Ставка принята':'Поставить ⭐';
    $('aAdmin').hidden=data.reserve===undefined;
@@ -1677,7 +1672,7 @@ const lionArena=(()=>{
     name.style.color=color(i);
     name.textContent=(i?i+' · ':'')+p.name+(i+1===data.me?' (вы)':'');
     const odds=100*(p.weight??p.bet)/(r.totalWeight??r.pot);
-    row.append(name,p.bet+' ⭐ · '+(odds<.01?'<0,01':odds>99.99&&odds<100?'>99,99':+odds.toFixed(2))+'%');
+    row.append(name,p.bet+' ⭐'+(i===0&&r.rules===2?' ×1,2 для шанса':'')+' · '+(odds<.01?'<0,01':odds>99.99&&odds<100?'>99,99':+odds.toFixed(2))+'%');
     return row
    }));
    if(body||$('aError').textContent==='Нет связи. Повторяем…')$('aError').textContent='';
