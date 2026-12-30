@@ -448,9 +448,9 @@ body.game-focus .top{display:none}
 <g fill="url(#arena-gold)" stroke="#fff0a9"><circle cx="6" cy="26" r="5"/><circle cx="94" cy="26" r="5"/><circle cx="50" cy="12" r="6"/></g></g></svg></div><div class="gameInfo"><h3>Lion Arena</h3><p>Общая арена · Один победитель.</p><button class="playBtn" id="openArena">Играть</button></div></div>
 <section id="arenaBox">
 <header><strong id="aPot">Lion Arena</strong><span id="aBal"></span></header>
+<details id="aTerms" hidden><summary id="aBrief"></summary><small id="aRules"></small></details>
 <canvas width="640" height="640" id="aRing"></canvas>
 <div id="aPhase" role="status"></div>
-<small id="aRules"></small>
 <label><input id="aAmount" type="number" inputmode="numeric" min="1" max="10000" value="10" aria-label="Ставка"><button id="aJoin" disabled>Войти</button></label>
 <div id="aError" role="alert"></div>
 <div id="aSeats"></div>
@@ -1662,6 +1662,8 @@ const lionArena=(()=>{
    const r=data.arena;
    if(balance!==data.balance){balance=data.balance;update()}
    $('aPot').textContent='Банк '+(r.pot||0)+' ⭐';
+   $('aTerms').hidden=!r;
+   $('aBrief').textContent=r?.rules===2?'Правила · Комиссия 10% · Ставка бота ×1,2 для шансов':'Правила';
    $('aRules').textContent=!r?'':r.rules===2
     ?'При расчёте шансов ставка бота считается на 20% больше. 10% банка в резерв бота при любом исходе, округление вниз. Сейчас приз '+r.prize+' ⭐, в резерв '+r.fee+' ⭐. Выплата может быть меньше ставки.'
     :'Шансы пропорциональны ставкам. Победителю весь банк.';
