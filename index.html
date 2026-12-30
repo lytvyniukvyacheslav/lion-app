@@ -1656,7 +1656,11 @@ const lionArena=(()=>{
    if(seq!==revision||token!==session)return;
    const players=result.arena?.players||[];
    const limit=Math.min(34,190/Math.max(1,players.length));
-   const radii=players.map(p=>limit*(.32+.68*Math.log10(p.bet)/4));
+   // Server weights use five tickets per regular star, six per bot star.
+   const radii=players.map(p=>{
+    const effectiveBet=p.weight==null?p.bet:p.weight/5;
+    return limit*(.32+.68*Math.log10(effectiveBet)/4)
+   });
    data={...result,radii,largest:radii.reduce((a,b)=>Math.max(a,b),0)};
    received=performance.now();
    const r=data.arena;
