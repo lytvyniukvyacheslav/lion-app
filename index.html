@@ -445,14 +445,15 @@ body.game-focus .top{display:none}
 <path fill="#fff4a2" d="M10 33 32 50 23 66ZM33 49 50 16 50 30 39 52ZM69 49 91 33 77 66Z"/>
 <path fill="#bd4e10" d="M16 66Q50 75 84 66L83 71Q50 80 17 71Z"/>
 <path d="M50 32 63 49 50 66 37 49Z" fill="url(#arena-violet)" stroke="#fff4ae" stroke-width="3"/><path d="M40 49 50 35 50 49Z" fill="#f1dfff"/>
-<g fill="url(#arena-gold)" stroke="#fff0a9"><circle cx="6" cy="26" r="5"/><circle cx="94" cy="26" r="5"/><circle cx="50" cy="12" r="6"/></g></g></svg></div><div class="gameInfo"><h3>Lion Arena</h3><p>Общая арена · Один победитель забирает весь банк.</p><button class="playBtn" id="openArena">Играть</button></div></div>
+<g fill="url(#arena-gold)" stroke="#fff0a9"><circle cx="6" cy="26" r="5"/><circle cx="94" cy="26" r="5"/><circle cx="50" cy="12" r="6"/></g></g></svg></div><div class="gameInfo"><h3>Lion Arena</h3><p>Общая арена · Один победитель.</p><button class="playBtn" id="openArena">Играть</button></div></div>
 <section id="arenaBox">
 <header><strong id="aPot">Lion Arena</strong><span id="aBal"></span></header>
 <canvas width="640" height="640" id="aRing"></canvas>
 <div id="aPhase" role="status"></div>
+<small id="aRules"></small>
 <label><input id="aAmount" type="number" inputmode="numeric" min="1" max="10000" value="10" aria-label="Ставка"><button id="aJoin" disabled>Войти</button></label>
 <div id="aError" role="alert"></div>
-<small>Первая ставка запускает 10 секунд на вход. Одна ставка на игрока. Шанс равен доле в банке, в том числе у бота. Сервер выбирает победителя, бой показывает результат. Ник и ставка видны всем.</small>
+<small>Первая ставка запускает 10 секунд на вход. Одна ставка на игрока. Сервер выбирает победителя, бой показывает результат. Ник и ставка видны всем.</small>
 <div id="aSeats"></div>
 <details id="aAdmin" hidden><summary id="aReserve"></summary><small>Свободный резерв без текущей ставки бота. Пополнение с вашего баланса Lion.</small><label><input type="number" id="aFundAmount" min="1" max="10000" placeholder="⭐"><button id="aFund">Пополнить</button></label></details>
 </section>
@@ -1556,7 +1557,7 @@ const lionArena=(()=>{
   const r=data?.arena,now=(data?.serverNow||0)+performance.now()-received;
   const elapsed=r?.start?now-r.start:-1;
   const fighting=elapsed>=0;
-  const phase=!data?'Подключение…':!r?'Ожидаем пополнения резерва':!r.start?'Ждём первую ставку':!fighting?'До боя · '+Math.ceil(-elapsed/1000)+' с':r.paid?'🏆 '+r.players[r.winner-1].name+' · '+r.pot+' ⭐':'Бой';
+  const phase=!data?'Подключение…':!r?'Ожидаем пополнения резерва':!r.start?'Ждём первую ставку':!fighting?'До боя · '+Math.ceil(-elapsed/1000)+' с':r.paid?'🏆 '+r.players[r.winner-1].name+' · '+(r.prize??r.pot)+' ⭐':'Бой';
   if($('aPhase').textContent!==phase)$('aPhase').textContent=phase;
   $('aJoin').disabled=!!(!r||pending||data.me||fighting||performance.now()-received>3500);
   c.setTransform(2,0,0,2,320,320);c.clearRect(-160,-160,320,320);
@@ -1637,7 +1638,7 @@ const lionArena=(()=>{
    }
    if(final>.7){
     c.font='32px system-ui';c.fillText('👑',0,-53+3*Math.sin(t*5));
-    c.font='900 19px system-ui';c.fillStyle='#ffdc87';c.fillText('+'+r.pot+' ⭐',0,62);
+    c.font='900 19px system-ui';c.fillStyle='#ffdc87';c.fillText('+'+(r.prize??r.pot)+' ⭐',0,62);
     for(let k=0;k<42;k++){
      const y=(t*(48+k%5*11)+k*73)%250-125,x=Math.sin(k*13+Math.sin(t+k)*.2)*115;
      if(x*x+y*y<16500&&Math.abs(x)>43)disk(x,y,2,color(k%5))
@@ -1662,6 +1663,9 @@ const lionArena=(()=>{
    const r=data.arena;
    if(balance!==data.balance){balance=data.balance;update()}
    $('aPot').textContent='Банк '+(r.pot||0)+' ⭐';
+   $('aRules').textContent=!r?'':r.rules===2
+    ?'Вес ставки бота ×1,2. 10% банка в резерв бота при любом исходе, округление вниз. Сейчас приз '+r.prize+' ⭐, в резерв '+r.fee+' ⭐. Выплата может быть меньше ставки.'
+    :'Шансы пропорциональны ставкам. Победителю весь банк.';
    $('aBal').textContent='Баланс '+balance+' ⭐';
    $('aJoin').textContent=data.me?'Ставка принята':'Поставить ⭐';
    $('aAdmin').hidden=data.reserve===undefined;
@@ -1671,18 +1675,18 @@ const lionArena=(()=>{
     const name=document.createElement('b');
     name.style.color=color(i);
     name.textContent=(i?i+' · ':'')+p.name+(i+1===data.me?' (вы)':'');
-    const odds=100*p.bet/r.pot;
-    row.append(name,p.bet+' ⭐ · '+(odds<.01?'<0,01':+odds.toFixed(2))+'%');
+    const odds=100*(p.weight??p.bet)/(r.totalWeight??r.pot);
+    row.append(name,p.bet+' ⭐ · '+(odds<.01?'<0,01':odds>99.99&&odds<100?'>99,99':+odds.toFixed(2))+'%');
     return row
    }));
    if(body||$('aError').textContent==='Нет связи. Повторяем…')$('aError').textContent='';
   }catch(e){
-   if(seq===revision&&token===session)$('aError').textContent=({BAD_BET:'Введите целое число от 1 до 10 000',INSUFFICIENT_BALANCE:'Недостаточно звёзд',ROUND_MISMATCH:'Раунд сменился',BETTING_CLOSED:'Приём закрыт',ALREADY_BET:'Вы уже участвуете'})[e.message]||(body?'Проверьте баланс и список игроков перед повтором':'Нет связи. Повторяем…');
+   if(seq===revision&&token===session)$('aError').textContent=({BAD_BET:'Введите целое число от 1 до 10 000',INSUFFICIENT_BALANCE:'Недостаточно звёзд',RULES_CHANGED:'Правила изменились. Обновите игру.',ROUND_MISMATCH:'Раунд сменился',BETTING_CLOSED:'Приём закрыт',ALREADY_BET:'Вы уже участвуете'})[e.message]||(body?'Проверьте баланс и список игроков перед повтором':'Нет связи. Повторяем…');
   }finally{
    if(seq===revision&&token===session){pending=false;timer=setTimeout(()=>sync(),data?.arena?.start?650:1400)}
   }
  }
- $('aJoin').onclick=()=>{if(!pending&&data?.arena){$('aJoin').disabled=true;sync('arena-join',{roundId:data.arena.id,bet:Number($('aAmount').value)})}};
+ $('aJoin').onclick=()=>{if(!pending&&data?.arena){$('aJoin').disabled=true;sync('arena-join',{roundId:data.arena.id,rules:data.arena.rules,bet:Number($('aAmount').value)})}};
  $('aFund').onclick=()=>{
   const bet=Number($('aFundAmount').value);
   if(!pending&&bet>0&&confirm('Перевести '+bet+' ⭐ с вашего баланса в резерв бота?')){
