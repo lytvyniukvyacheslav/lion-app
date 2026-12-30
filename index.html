@@ -335,7 +335,7 @@ body.game-focus .top{display:none}
 .uTile span{display:block;font-size:26px}
 .uTile b{display:block;color:#ffdf80}
 #upBox button.uTile[aria-pressed=true]{border-color:#ffda60;background:#514539}
-#upBox #uGo,#uAgain button{background:linear-gradient(#ffe68c,#ffbd35);color:#281c0e;font-size:17px;font-weight:850;margin:6px 0 10px;box-shadow:0 5px 18px #e9a74419}
+#upBox #uGo{background:linear-gradient(#ffe68c,#ffbd35);color:#281c0e;font-size:17px;font-weight:850;margin:6px 0 10px;box-shadow:0 5px 18px #e9a74419}
 #uResult{margin:3px 0;font-weight:650}
 #uPicker{width:min(92vw,470px);background:#191d30;color:white;border:1px solid #575f83;border-radius:22px;max-height:82vh}
 #uPicker::backdrop{background:#060917cc}
@@ -370,7 +370,7 @@ body.game-focus .top{display:none}
 #upBox #uSlide{touch-action:pan-y;margin:0;height:26px}
 #upBox #uResult{font-size:13px;min-height:18px;margin-top:0}
 #upBox #uRisk{font-size:11px;display:block;min-height:32px}
-#upBox #uGo,#upBox #uAgain button{margin:6px 0 9px;padding:12px}
+#upBox #uGo{margin:6px 0 9px;padding:12px}
 #upBox .uPair label:last-child{cursor:pointer}
 #uPicker{padding:12px}
 #upBox #uList{grid-auto-rows:minmax(92px,auto)}
@@ -424,7 +424,7 @@ body.game-focus .top{display:none}
 <div id="uRail"></div>
 <div id="uResult" role="status"></div>
 <button id="uGo">Улучшить</button>
-<div id="uAgain" hidden><button type="button">Новая попытка</button></div>
+
 <small id="uRisk"></small>
 <dialog id="uPicker"><div class="uHead"><strong>Выберите цель</strong><button id="uClose" aria-label="Закрыть">✕</button></div>
 <input id="uQuery" type="search" placeholder="Название или цена в ⭐"><div id="uList"></div></dialog>
@@ -1371,7 +1371,7 @@ const upgrader=(()=>{
   $('uRisk').textContent=waiting(b)?'Для ставки нужны свежая цена и вход через Telegram.':a&&!b?'Нет доступных целей дороже ставки. Проверьте цены в каталоге.':!a?(cash()?'Введите целую сумму от 1 до 10 000 ⭐':'Выберите подарок вне витрины или ставку с баланса.'):
     (cash()?'Ставка списывается при любом результате.':'При успехе подарок заменится, при неудаче сгорит.')+(b?.withdrawOnly?' NFT · рынок '+b.stars+' ⭐ · цель с надбавкой 10% '+b.price+' ⭐ · '+(b.via||'Fawri Stars')+' · '+stamp(b.at||Date.parse('2026-12-29T03:23Z')):'');
   go.disabled=!pct||working||(cash()&&a.price>balance);
-  go.textContent=waiting(b)?'Ставка недоступна':cash()&&a?(a.price>balance?'Недостаточно звёзд':'Поставить '+a.price+' ⭐'):'Улучшить подарок';
+  go.textContent=waiting(b)?'Ставка недоступна':cash()&&a?(a.price>balance?'Недостаточно звёзд':'Поставить '+a.price+' ⭐'):a?'Улучшить · '+a.price+' ⭐':'Выберите подарок';
   dot.style.transform='rotate(0deg)'
  }
  function targets(){
@@ -1394,34 +1394,43 @@ const upgrader=(()=>{
  function reset(){
   if(working)return;
   $('uInputLabel').textContent=cash()?'Ставка':'Ваш подарок';$('uCash').hidden=!cash();amount.disabled=false;from.hidden=cash();
+  const prior=from.value;
   const list=inventory.map(stakeGift).filter(Boolean);
   from.replaceChildren(...list.map((g,i)=>new Option(label(g)+' · №'+(i+1),g.id)));
   if(!list.length)from.add(new Option('Пока нет подарков',''));
+  else if(list.some(g=>g.id===prior))from.value=prior;
+  else if(prior&&!cash()){
+   from.insertBefore(new Option('Выберите подарок',''),from.firstChild);
+   from.value=''
+  }
   targets()
  }
  amount.oninput=targets;
  from.onchange=targets;to.onchange=preview;
  go.onclick=async()=>{
   const a=getSource(),b=getTarget();
-  if(frame||working||!a||!b||waiting(b)||a.price>=b.price)return;
+  if(working||go.disabled||!a||!b||waiting(b)||a.price>=b.price)return;
+  if(frame){cancelAnimationFrame(frame);frame=0;choose(Number(slide.value));return}
   if(cash()&&a.price>balance)return;
-  const risk=cash()?'Спишется '+a.price+' ⭐ с баланса при любом результате.':'При неудаче подарок сгорит.';
-  if(!confirm((cash()?'Баланс '+a.price+' ⭐':label(a))+' → '+label(b)+'\nШанс '+$('uChance').textContent+'. '+risk+(b.withdrawOnly?' Рынок '+b.stars+' ⭐. В цели учтена надбавка 10% с округлением вверх. Выдача вручную.':'')+'\nПодтвердить?'))return;
+  const previousKey=b.key,previousPrice=b.price;
+  const usedBalance=cash();
   amount.disabled=true;
   working=go.disabled=from.disabled=to.disabled=mode.disabled=true;
   slide.disabled=true;rail.inert=$('uQuick').inert=true;
+  go.textContent='Улучшение…';
   $('uResult').textContent='Определяем результат…';
-  let message='';
+  let message='',finished=false,lastAngle=0;
   try{
    const id=cash()?Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join(''):a.id;
    const state=await api('upgrade-gift','POST',{mode:mode.value,id,target:b.key,inputPrice:a.price,targetPrice:b.price});
    const {roll,won}=state.upgrade;
    $('uBalance').textContent='Баланс '+state.balance+' ⭐';
-   const end='rotate('+(1080+roll*360)+'deg)';
-   const spin=dot.animate&&dot.animate([{transform:'rotate(0deg)'},{transform:end}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:1550,easing:'cubic-bezier(.14,.68,.21,1)'}).finished.catch(()=>{});
+   lastAngle=roll*360;
+   const end='rotate('+(1080+lastAngle)+'deg)';
+   const spin=dot.animate&&dot.animate([{transform:dot.style.transform||'rotate(0deg)'},{transform:end}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:1550,easing:'cubic-bezier(.14,.68,.21,1)'}).finished.catch(()=>{});
    applyState(state);
    await spin;
-   dot.style.transform=end;
+   dot.style.transform=end;finished=true;
    if($('uPrize').animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)$('uPrize').animate(won?[{transform:'scale(.7)'},{transform:'scale(1.12)'},{transform:'scale(1)'}]:[{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'translateX(0)'}],{duration:360});
    message=won?'Получено '+b.name+(b.withdrawOnly?' · Продать или вывести в «Подарках»':''):'Неудача · '+(cash()?'-'+a.price+' ⭐':a.name+' сгорел');
    lionSound.fx(won?'prize':'miss')
@@ -1429,31 +1438,27 @@ const upgrader=(()=>{
    if(err.message==='PRICE_CHANGED'){message='Цена изменилась. Списания нет. Проверь новый шанс.';await prices()}else message='Проверь историю в профиле и инвентарь перед новой попыткой.';
    await refreshState()
   }finally{
-   working=from.disabled=to.disabled=mode.disabled=false;
-   {
-    go.disabled=true;
-    go.hidden=true;$('uAgain').hidden=false;
-    from.disabled=to.disabled=true;
+   working=false;
+   restart();
+   if(usedBalance&&finished&&to.value===previousKey&&getTarget()?.price===previousPrice){
+    dot.style.transform='rotate('+lastAngle+'deg)'
    }
    $('uResult').textContent=message
   }
  };
  function restart(){
   if(working)return;
-  rail.inert=$('uQuick').inert=false;go.hidden=false;
-  $('uAgain').hidden=true;
-  from.disabled=to.disabled=false;
+  rail.inert=$('uQuick').inert=false;
+  amount.disabled=mode.disabled=from.disabled=to.disabled=false;
   reset()
  }
  mode.onchange=restart;
- $('uAgain').onclick=restart;
+
  $('uOpen').onclick=()=>{enterGameFocus('upgrade','Апгрейд');if(!inventory.some(stakeGift)&&!working)mode.value='balance';restart();prices()};
  restart();
  return {stateChanged(){
-  if(working||go.hidden)return;
-  const before=from.value;
-  reset();
-  if(before&&inventory.some(g=>g.id===before&&stakeGift(g))){from.value=before;targets()}
+  if(working)return;
+  reset()
  },refresh(){
   let changed=false;
   for(const g of choices)if(g.slug){
@@ -1462,7 +1467,7 @@ const upgrader=(()=>{
    Object.assign(g,{stars:item.stars,price:targetCost(item.stars),at:item.at,via:item.via})
   }
   if(!changed)return;revision++;lastPrize='';
-  if(working||go.hidden)return;
+  if(working)return;
   if(!$('games').classList.contains('focus-upgrade'))return;
   this.stateChanged();
   if(picker.open)list()
