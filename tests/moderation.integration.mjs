@@ -150,8 +150,10 @@ for row in sys.stdin:
   const {upgrade}=await import('../lib/upgrade.js');
   const {catalog}=await import('../lib/gift-catalog.js');
   assert.equal(catalog.filter(g=>g.withdrawOnly).length,126);
+  const {marketKey}=await import('../lib/market.js');
+  await cmd('SET',marketKey,JSON.stringify({prices:{'nft-lol-pop':{price:331,at:Date.now()}}}));
   const source={id:'aabbccdd00112233',price:15,key:'bear',name:'Мишка'};
-  const input={id:source.id,inputPrice:15,targetPrice:331,target:'nft-lol-pop'};
+  const input={id:source.id,inputPrice:15,targetPrice:365,target:'nft-lol-pop'};
   const seed=()=>cmd('HSET',u,'inventory',JSON.stringify([source]));
   const force=roll=>command=>{if(command[0]==="EVAL"){command[8]=roll;command.push(Date.now())}return cmd(...command)};
   await seed();
@@ -185,14 +187,14 @@ for row in sys.stdin:
   assert.equal(result.balance,60);
   await call('upgrade-gift',cash,409);
   assert.equal(await cmd('HGET',u,'balance'),'60');
-  const {marketKey}=await import('../lib/market.js');
-  await cmd('SET',marketKey,JSON.stringify({prices:{'nft-lol-pop':{price:500}}}));
+
+  await cmd('SET',marketKey,JSON.stringify({prices:{'nft-lol-pop':{price:500,at:Date.now()}}}));
   const stalePrice=await call('upgrade-gift',{...input,mode:'balance'},409);
   assert.equal(stalePrice.error,'PRICE_CHANGED');
   assert.equal(await cmd('HGET',u,'balance'),'60');
-  const ok=await call('upgrade-gift',{...input,mode:'balance',targetPrice:500});
+  const ok=await call('upgrade-gift',{...input,mode:'balance',targetPrice:550});
   assert.equal(ok.balance,45);
-  assert.equal(ok.upgradeLog[0].cost,500);
+  assert.equal(ok.upgradeLog[0].cost,550);
   const nextGift={...nft,id:'bbccdd0011223344'};
   await cmd('HSET',u,'inventory',JSON.stringify([nextGift]));
   await cmd('SET',marketKey,JSON.stringify({prices:{[nft.key]:{price:373,at:Date.now()}}}));
@@ -210,4 +212,25 @@ for row in sys.stdin:
   await call('withdraw-gift',{id:random.id});
   assert.equal(JSON.parse(await cmd('HGET',u,'withdrawals'))[0].gift.name,'Random NFT');
   assert.equal(await cmd('HGET',u,'balance'),'418');
+
+  const held={...nft,id:'eedd001122334455'};
+  const nftWager={id:held.id,target:'nft-plush-pepe',inputPrice:373,targetPrice:1100};
+  const quotes={'nft-lol-pop':{price:373,at:Date.now()},'nft-plush-pepe':{price:1000,at:Date.now()}};
+  await cmd('SET',marketKey,JSON.stringify({prices:quotes}));
+  await cmd('HSET',u,'inventory',JSON.stringify([held]));
+  assert.equal(await upgrade(force(0),u,{...nftWager,inputPrice:331}),'PRICE_CHANGED');
+  assert.equal(await upgrade(force(0),u,{...nftWager,targetPrice:1000}),'PRICE_CHANGED');
+  assert.equal(await upgrade(force(0),u,{...nftWager,target:'nft-lol-pop',targetPrice:411}),'INVALID');
+  const won=await upgrade(force(372),u,nftWager);
+  assert.equal(won.won,true);
+  const prize=JSON.parse(await cmd('HGET',u,'inventory'))[0];
+  assert.equal(prize.price,1000);
+  assert.equal(prize.key,'nft-plush-pepe');
+  assert.equal(await upgrade(force(0),u,nftWager),'MISSING');
+  await call('sell-inventory',{id:held.id,expected:373},404);
+  await call('sell-inventory',{id:prize.id,expected:1100},409);
+  assert.equal((await call('sell-inventory',{id:prize.id,expected:1000})).balance,1418);
+  await cmd('HSET',u,'inventory',JSON.stringify([{...held,id:'eeff001122334455'}]));
+  assert.equal((await upgrade(force(373),u,{...nftWager,id:'eeff001122334455'})).won,false);
+  assert.equal(await cmd('HGET',u,'inventory'),'[]');
 });
