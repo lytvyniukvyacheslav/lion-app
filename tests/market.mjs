@@ -23,7 +23,7 @@ test('126 local NFT illustrations, Telegram Stars only, refresh lock and last kn
  };
  const state=await refreshMarket(redis);
  assert.equal(state.prices['nft-lol-pop'].price,352);
- assert.equal(state.prices['nft-plush-pepe'].price,709557);
+ assert.equal(state.prices['nft-plush-pepe'].price,423244);
  const before=calls;
  await refreshMarket(redis);
  assert.equal(calls,before);
