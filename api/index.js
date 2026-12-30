@@ -20,7 +20,7 @@ const REDIS_TOKEN =
 
 const CASE_COST = 30;
 const DAILY_COOLDOWN_MS = 24 * 60 * 60 * 1000;
-const TOPUPS = new Set([10, 50, 100, 200, 500, 1000]);
+const validTopup = amount => Number.isInteger(amount) && amount >= 10 && amount <= 1000;
 const ROCKET_GROWTH = 0.18;
 const MAX_ROCKET_BET = 10000;
 const PREMIUM_ROULETTE_COST = 70;
@@ -232,7 +232,7 @@ async function ensureWebhook(request) {
 }
 
 function parsePayload(payload) {
-  const match = /^lion:(\d+):(10|50|100|200|500|1000):([a-f0-9]{16})$/.exec(String(payload || ''));
+  const match = /^lion:(\d+):([1-9]\d{1,3}):([a-f0-9]{16})$/.exec(String(payload || ''));
   if (!match) return null;
   return {
     userId: Number(match[1]),
@@ -674,7 +674,7 @@ async function creditSuccessfulPayment(payment, fromUserId) {
   if (!parsed) return false;
   if (parsed.userId !== Number(fromUserId)) return false;
   if (parsed.amount !== Number(payment.total_amount)) return false;
-  if (!TOPUPS.has(parsed.amount)) return false;
+  if (!validTopup(parsed.amount)) return false;
 
   const chargeId = String(payment.telegram_payment_charge_id || '');
   if (!chargeId) return false;
@@ -760,7 +760,7 @@ export async function refundStarsPayment(targetUserId, chargeId) {
   }
 
   if (!stored || stored.chargeId !== chargeId || stored.currency !== 'XTR' ||
-      stored.userId !== targetUserId || !TOPUPS.has(stored.amount)) {
+      stored.userId !== targetUserId || !validTopup(stored.amount)) {
     return {error:'PAYMENT_NOT_VERIFIED'};
   }
   const amount = stored.amount;
@@ -1000,7 +1000,7 @@ async function handleWebhook(request) {
     const valid = Boolean(
       parsed &&
       q.currency === 'XTR' &&
-      TOPUPS.has(Number(q.total_amount)) &&
+      validTopup(Number(q.total_amount)) &&
       parsed.amount === Number(q.total_amount) &&
       parsed.userId === Number(q.from?.id)
     );
@@ -1347,8 +1347,8 @@ async function handleAction(request, action) {
 
   if (action === 'create-invoice') {
     const body = await readObject(request);
-    const amount = Number(body.amount);
-    if (!TOPUPS.has(amount)) return reply({ error: 'BAD_AMOUNT' }, 400);
+    const amount = body.amount;
+    if (!validTopup(amount)) return reply({ error: 'BAD_AMOUNT' }, 400);
 
     await ensureWebhook(request);
     const nonce = randomBytes(8).toString('hex');
