@@ -1,4 +1,4 @@
-import {refreshMarket} from '../lib/market.js';
+import {marketKey,refreshMarket} from '../lib/market.js';
 import {upgrade,nftEnabled} from '../lib/upgrade.js';
 import {sharedArena} from '../lib/arena.js';
 import {sharedRocket} from '../lib/flight.js';
@@ -1054,7 +1054,8 @@ async function createWithdrawal(user, itemId, request) {
     if tonumber(redis.call('HGET',KEYS[1],'balance') or '0') < 0 then return 'DEBT' end
     if redis.call('EXISTS',KEYS[1] .. ':ban') == 1 then return 'BLOCKED' end
     if redis.call('EXISTS',KEYS[2]) == 1 then return 'CONFLICT' end
-    if not tonumber(found.price) or tonumber(found.price) <= 0 then return 'INVALID_GIFT' end
+    local randomNFT=found.key=='premium-nft' and found.withdrawOnly and found.price==0
+    if not randomNFT and (not tonumber(found.price) or tonumber(found.price)<=0) then return 'INVALID_GIFT' end
     for _,row in ipairs(list) do
       if row.status == 'pending' then return 'PENDING' end
       if row.status == 'done' and row.gift and row.gift.id == found.id then return 'CONFLICT' end
@@ -1491,12 +1492,14 @@ async function handleAction(request, action) {
       local pending = redis.call('HGET', KEYS[1], 'pending')
       if not pending or pending == '' then return -1 end
       local prize = cjson.decode(pending)
+      if prize.withdrawOnly then return -2 end
       change(KEYS[1], tonumber(prize.price), 'sale')
       redis.call('HINCRBY', KEYS[1], 'sold', 1)
       redis.call('HDEL', KEYS[1], 'pending')
       return tonumber(prize.price)
     `;
-    await redis(['EVAL', script, 1, userKey(userId)]);
+    const sale=await redis(['EVAL', script, 1, userKey(userId)]);
+    if(Number(sale)===-2)return reply({error:'KEEP_FIRST'},409);
     return reply(await getState(userId));
   }
 
@@ -1529,13 +1532,26 @@ async function handleAction(request, action) {
       for _,row in ipairs(rows) do
         if row.gift and row.gift.id == found.id and row.status ~= 'rejected' then return -2 end
       end
-      if found.withdrawOnly or not tonumber(found.price) or tonumber(found.price) <= 0 then return -2 end
+      local amount=tonumber(found.price)
+      if found.withdrawOnly then
+        if found.source~='upgrade' or string.sub(found.key or '',1,4)~='nft-' then return -3 end
+        local market=redis.call('GET',KEYS[2])
+        if not market then return -4 end
+        local quote=cjson.decode(market).prices[found.key]
+        if not quote or not quote.price or not quote.at or tonumber(ARGV[#ARGV])-quote.at>86400000 then return -4 end
+        amount=quote.price
+        if amount~=tonumber(ARGV[2]) then return -4 end
+      end
+      if not amount or amount<=0 or amount~=math.floor(amount) then return -2 end
       redis.call('HSET', KEYS[1], 'inventory', cjson.encode(out))
-      change(KEYS[1], tonumber(found.price), 'sale')
+      change(KEYS[1], amount, 'sale')
       redis.call('HINCRBY', KEYS[1], 'sold', 1)
-      return tonumber(found.price)
+      return amount
     `;
-    const result = Number(await redis(['EVAL', script, 1, userKey(userId), itemId]));
+    const expected=Number.isSafeInteger(body.expected)?body.expected:0;
+    const result = Number(await redis(['EVAL', script, 2, userKey(userId), marketKey, itemId, expected]));
+    if(result===-3)return reply({error:'WITHDRAW_ONLY'},409);
+    if(result===-4)return reply({error:'PRICE_CHANGED'},409);
     if (result === -2) {
       await moderation.alert(userId,'Продажа заблокирована из-за конфликта данных подарка');
       return reply({error:'GIFT_CONFLICT'},409);

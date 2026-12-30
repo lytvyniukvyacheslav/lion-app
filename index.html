@@ -557,7 +557,7 @@ body.game-focus .top{display:none}
       <div class="stat"><small>Продано</small><b id="psold">0</b></div>
     </div>
     <h3>Статистика игр</h3>
-<div class="rangeHint">Арена, Ракета и Мины за последние 50 записей истории. Стоимость инвентаря указана без NFT.</div>
+<div class="rangeHint">Арена, Ракета и Мины за последние 50 записей истории. Стоимость инвентаря рассчитана по доступным ценам продажи.</div>
 <div id="playerStats"></div><details class="upCard"><summary>Последние апгрейды</summary><div id="upgradeHistory"></div></details><details class="upCard"><summary>🛡 Как распознать мошенника</summary><p>Не отправляй коды входа, пароли и подарки для «проверки» аккаунта. Если кто-то обещает гарантированную победу или просит оплатить разблокировку приза в личке, прекрати переписку.</p></details>
 <button id="adminOpen" class="adminOpen">⚙️ АДМИН</button>
     <div class="historyBlock">
@@ -626,7 +626,7 @@ function showStats(){
  const wins=rows.filter(r=>r.outcome==='win').length;
  const value=rows.reduce((n,r)=>n+Number(r.payout||0)-Number(r.bet||0),0);
  const best=Math.max(0,...rows.map(r=>Number(r.payout||0)));
- const stats=[['Раундов',rows.length],['Побед',wins],['Доля побед',rows.length?Math.round(1000*wins/rows.length)/10+'%':'—'],['Результат',(value>0?'+':'')+value+' ⭐'],['Макс. выплата',best+' ⭐'],['В инвентаре',inventory.reduce((n,g)=>n+(g.withdrawOnly?0:Number(g.price||0)),0)+' ⭐']];
+ const stats=[['Раундов',rows.length],['Побед',wins],['Доля побед',rows.length?Math.round(1000*wins/rows.length)/10+'%':'—'],['Результат',(value>0?'+':'')+value+' ⭐'],['Макс. выплата',best+' ⭐'],['В инвентаре',inventory.reduce((n,g)=>n+(resale(g)),0)+' ⭐']];
  $('playerStats').innerHTML=stats.map(([label,v])=>'<div><small>'+label+'</small><b>'+v+'</b></div>').join('')
 }
 
@@ -649,16 +649,22 @@ function update(){
   spin.disabled=balance<CASE||busy||!initData;$('note').classList.toggle('show',balance<CASE);
   renderInv();showStats();renderBetHistory();renderRocketRecent();renderTasks();updateDailyUI();updateShareTaskUI();updateRocketButtons();renderMines();if($('premiumSpin'))$('premiumSpin').disabled=premiumBusy||balance<70
 }
+function resale(g){
+ if(!g.withdrawOnly)return Number(g.price)||0;
+ if(g.source!=='upgrade'||!g.key?.startsWith('nft-'))return 0;
+ const p=marketData.find(item=>'nft-'+item.slug===g.key);
+ return p?.at&&Date.now()-p.at<=86400000?p.stars:0
+}
 function renderShowcase(){
   const box=$('giftShowcase');if(!box)return;
   const selected=inventory.find(x=>giftBy(x).key===showcaseKey);
   if(!selected){if(showcaseKey){showcaseKey='';localStorage.removeItem('lionShowcaseKey')}box.innerHTML='<div class="showcaseIcon">🎁</div><div class="showcaseInfo"><small>Выбранный подарок</small><div class="showcaseEmpty">Пока ничего не выбрано. Нажми «Поставить» на подарке ниже.</div></div>';return}
-  const g=giftBy(selected);box.innerHTML=`<div class="showcaseIcon">${nftMarkup(g)}</div><div class="showcaseInfo"><small>Мой подарок</small>${badge(g)}<b>${g.name}</b><div class="price">${g.price?g.price+' ⭐':'Особый приз'}</div></div><button class="showcaseClear" data-clear-showcase>Убрать</button>`
+  const g=giftBy(selected);box.innerHTML=`<div class="showcaseIcon">${nftMarkup(g)}</div><div class="showcaseInfo"><small>Мой подарок</small>${badge(g)}<b>${g.name}</b><div class="price">${resale(g)?resale(g)+' ⭐':'Особый приз'}</div></div><button class="showcaseClear" data-clear-showcase>Убрать</button>`
 }
 function renderInv(){
   renderShowcase();
   if(!inventory.length){$('inventory').innerHTML='<div class="empty">Пока подарков нет</div>'}else{
-    $('inventory').innerHTML='<div class="inventory">'+inventory.map(x=>{const g=giftBy(x),pinned=g.key===showcaseKey;return `<div class="inv ${pinned?'pinned':''}"><div class="invIcon"${g.key==='none'?' style="font-size:22px;font-weight:1000"':''}>${nftMarkup(g)}</div><div class="invInfo"><b>${g.name}</b>${badge(g)}<div class="price">${g.withdrawOnly?(g.price?g.price+' ⭐ · ':'')+'Вывод вручную':g.price+' ⭐'}</div></div><div class="invActions"><button class="pinGift ${pinned?'active':''}" data-showcase="${g.key}">${pinned?'Поставлен ✓':'Поставить'}</button>${g.withdrawOnly?'':`<button class="sell" data-sell="${g.id}" ${pinned?'disabled title="Сначала уберите подарок с витрины"':''}>Продать +${g.price} ⭐</button>`}<button class="withdraw" data-withdraw="${g.id}">Вывести 🎁</button></div></div>`}).join('')+'</div>'
+    $('inventory').innerHTML='<div class="inventory">'+inventory.map(x=>{const g=giftBy(x),pinned=g.key===showcaseKey;return `<div class="inv ${pinned?'pinned':''}"><div class="invIcon"${g.key==='none'?' style="font-size:22px;font-weight:1000"':''}>${nftMarkup(g)}</div><div class="invInfo"><b>${g.name}</b>${badge(g)}<div class="price">${g.withdrawOnly?(resale(g)?resale(g)+' ⭐ · NFT':g.key==='premium-nft'?'Вывод вручную':'Ожидаем цену'):g.price+' ⭐'}</div></div><div class="invActions"><button class="pinGift ${pinned?'active':''}" data-showcase="${g.key}">${pinned?'Поставлен ✓':'Поставить'}</button>${!resale(g)?'':`<button class="sell" data-sell="${g.id}" ${pinned?'disabled title="Сначала уберите подарок с витрины"':''}>Продать +${resale(g)} ⭐</button>`}<button class="withdraw" data-withdraw="${g.id}">Вывести 🎁</button></div></div>`}).join('')+'</div>'
   }
   if(!withdrawals.length){$('withdrawals').innerHTML=''}else{$('withdrawals').innerHTML='<div class="withdrawList"><h3 style="margin:8px 0 0">ЗАЯВКИ НА ВЫВОД</h3>'+withdrawals.slice(0,10).map(w=>{const g=giftBy(w.gift||{});const txt=w.status==='done'?'Отправлено ✅':w.status==='rejected'?'Отклонено ❌':'Ожидает вывода ⏳';return `<div class="withdrawRow"><div><b>${nftMarkup(g)} ${g.name}</b><div class="price">#${w.id}</div></div><div class="status ${w.status}">${txt}</div></div>`}).join('')+'</div>'}}
 function fmtWhen(ts){if(!ts)return '';const d=new Date(Number(ts));const pad=n=>String(n).padStart(2,'0');return `${pad(d.getDate())}.${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`}
@@ -794,7 +800,20 @@ document.querySelectorAll('[data-task-open]').forEach(b=>b.onclick=()=>{const id
 document.querySelectorAll('[data-task-check]').forEach(b=>b.onclick=async()=>{const id=b.dataset.taskCheck;if(tasks&&tasks[id])return;taskChecking=id;renderTasks();try{const data=await api('check-task','POST',{task:id});applyState(data);alert(data.taskAlready?'Награда уже получена ✅':`Начислено +${Number(data.reward||4)} ⭐ ✅`)}catch(e){if(e.message==='NOT_SUBSCRIBED')alert(id==='channel'?'Сначала подпишитесь на канал @Liongiftsnews':'Сначала вступите в чат @Liongiftchat');else if(e.message==='TASK_CHECK_FAILED')alert('Не удалось проверить подписку. Попробуйте ещё раз.');else alert('Ошибка: '+e.message)}finally{taskChecking='';renderTasks()}});
 $('shareTaskButton').onclick=async()=>{if(shareBusy||Date.now()<shareNextAt)return;shareBusy=true;updateShareTaskUI();try{if(!tg||typeof tg.shareMessage!=='function')throw new Error('SHARE_UNSUPPORTED');const prep=await api('prepare-share-task','POST',{});if(!prep.preparedMessageId)throw new Error('SHARE_PREPARE_FAILED');const sent=await new Promise((resolve,reject)=>{try{tg.shareMessage(prep.preparedMessageId,ok=>resolve(Boolean(ok)))}catch(err){reject(err)}});if(!sent){return}const d=await api('claim-share-task','POST',{});applyState(d);if(d.rewarded)alert(`Поделились ✅ +${Number(d.reward||2)} ⭐ начислено`)}catch(e){if(e.message==='SHARE_COOLDOWN'&&e.data?.nextAt){shareNextAt=Number(e.data.nextAt);updateShareTaskUI()}else if(e.message==='SHARE_UNSUPPORTED')alert('Нужно обновить Telegram: эта версия не поддерживает новое окно «Поделиться».');else if(e.message==='SHARE_PREPARE_FAILED')alert('Не удалось подготовить сообщение для отправки. Попробуйте ещё раз.');else alert('Ошибка: '+e.message)}finally{shareBusy=false;updateShareTaskUI()}};
 $('keep').onclick=async()=>{try{applyState(await api('keep','POST',{}));$('win').classList.remove('show');pending=null}catch(e){alert('Ошибка: '+e.message)}};$('sellNow').onclick=async()=>{try{applyState(await api('sell-pending','POST',{}));$('win').classList.remove('show');pending=null}catch(e){alert('Ошибка: '+e.message)}};
-$('inventory').onclick=async e=>{const p=e.target.closest('[data-showcase]'),s=e.target.closest('[data-sell]'),w=e.target.closest('[data-withdraw]');if(p){showcaseKey=String(p.dataset.showcase||'');localStorage.setItem('lionShowcaseKey',showcaseKey);renderInv();return}if(s){s.disabled=true;try{applyState(await api('sell-inventory','POST',{id:s.dataset.sell}))}catch(err){s.disabled=false;alert('Ошибка: '+err.message)}}if(w){if(!confirm('Отправить заявку на вывод этого подарка?'))return;w.disabled=true;try{applyState(await api('withdraw-gift','POST',{id:w.dataset.withdraw}));alert('Заявка отправлена ✅')}catch(err){w.disabled=false;alert('Ошибка вывода: '+err.message)}}};
+$('inventory').onclick=async e=>{const p=e.target.closest('[data-showcase]'),s=e.target.closest('[data-sell]'),w=e.target.closest('[data-withdraw]');if(p){showcaseKey=String(p.dataset.showcase||'');localStorage.setItem('lionShowcaseKey',showcaseKey);renderInv();return}if(s){
+ const g=inventory.find(item=>item.id===s.dataset.sell);
+ if(!g)return;
+ const expected=resale(g);
+ if(!expected){await prices();return}
+ if(g.withdrawOnly&&!confirm('Продать '+g.name+' за '+expected+' ⭐ на баланс Lion? После продажи вывести подарок нельзя.'))return;
+ s.disabled=true;
+ try{applyState(await api('sell-inventory','POST',{id:g.id,expected}))}
+ catch(err){
+  await refreshState();
+  if(err.message==='PRICE_CHANGED'){await prices();alert('Цена изменилась или устарела. Продажа отменена.')}
+  else alert('Проверьте баланс и инвентарь перед повтором.')
+ }
+}if(w){if(!confirm('Отправить заявку на вывод этого подарка?'))return;w.disabled=true;try{applyState(await api('withdraw-gift','POST',{id:w.dataset.withdraw}));alert('Заявка отправлена ✅')}catch(err){w.disabled=false;alert('Ошибка вывода: '+err.message)}}};
 $('giftShowcase').onclick=e=>{if(e.target.closest('[data-clear-showcase]')){showcaseKey='';localStorage.removeItem('lionShowcaseKey');renderInv()}};
 
 function renderRocketRecent(){
@@ -1210,7 +1229,7 @@ async function prices(){
    if(p){item.stars=p.price;item.at=p.at;item.via=p.via}
   }
   $('marketStamp').textContent=data.checked?'Проверено '+stamp(data.checked)+' · '+data.count+'/126. Дата цены указана у каждого подарка.':'Обновляем цены…';
-  drawMarket();upgrader.refresh()
+  drawMarket();upgrader.refresh();if(inventory.some(g=>g.withdrawOnly)){renderInv();showStats()}
  }catch{$('marketStamp').textContent='Нет связи с источником. Последние сохранённые цены.'}
  finally{fetchingMarket=false}
 }
