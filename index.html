@@ -297,7 +297,6 @@ body.game-focus .top{display:none}
 #uDial{margin:18px auto;width:156px;height:156px;border-radius:50%;display:grid;place-items:center;position:relative;background:conic-gradient(#57efd0 var(--chance,30%),#363d64 0)}
 #uDial b{background:#121831;display:grid;place-items:center;width:136px;height:136px;border-radius:50%;font-size:23px}
 #uDial i{position:absolute;inset:-7px;pointer-events:none}
-#uDial i:before{content:"";display:block;margin:auto;width:14px;height:14px;border-radius:50%;background:white;box-shadow:0 0 12px #fff}
 #uResult{text-align:center;margin:10px 0;color:#9ef3dd}
 #uRows{max-height:340px;overflow:auto}
 #uRows a{display:flex;justify-content:space-between;gap:6px;text-decoration:none;color:#e5eaff;padding:12px 0;border-top:1px solid #ffffff17;font-size:14px}
@@ -312,9 +311,6 @@ body.game-focus .top{display:none}
 #upBox #uMode{width:auto;margin:0;padding:7px;border-radius:12px;font-size:12px;background:#292d45}
 #upBox #uDial{width:148px;height:148px;margin:8px auto 12px;background:conic-gradient(#ffcf48 var(--chance,0%),#363950 0);box-shadow:0 0 0 5px #11142a,0 0 0 6px #535678,0 0 25px #757bff33}
 #upBox #uCenter{width:130px;height:130px;background:radial-gradient(#484887,#1a1e36 68%);font-size:66px;border:1px solid #646791;box-shadow:inset 0 0 15px #070b21;text-shadow:0 7px 15px #080c29}
-#upBox #uDot:before{clip-path:polygon(50% 100%,0 0,100% 0);width:17px;height:18px;background:#fff9cc;border-radius:1px}
-.uOdds{justify-content:center;font-weight:650;color:#c6cce3;margin-bottom:8px}
-#uChance{font-size:23px;font-weight:900}
 .uPair{display:grid;grid-template-columns:1fr 1fr;gap:10px;position:relative}
 .uPair:after{content:'➜';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#222740;padding:6px;border:2px solid #131528;border-radius:50%;pointer-events:none}
 .uPair label{min-width:0;position:relative;padding:9px 12px 10px;color:#c0c8e3;background:linear-gradient(145deg,#404968,#23283e);border:1px solid #616887;border-radius:15px;font-size:11px;font-weight:650}
@@ -349,13 +345,18 @@ body.game-focus .top{display:none}
 #upBox #uCash{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;font-size:12px}
 #uCash label{display:flex;align-items:center;gap:6px}
 #upBox #uAmount{width:96px;margin:0;font-weight:750;text-align:center}
-#upBox #uDial{width:clamp(120px,20vh,164px);height:auto;aspect-ratio:1;margin:12px auto;background:conic-gradient(from 180deg,#ffd263 var(--chance,0%),#373b51 0);box-shadow:0 0 0 6px #181b30,0 0 0 7px #484c66}
+#upBox #uDial{width:clamp(120px,20vh,164px);height:auto;aspect-ratio:1;margin:12px auto;background:conic-gradient(from var(--start,0deg),#ffca29 var(--chance,0%),#354471 0);box-shadow:0 0 0 6px #181b30,0 0 0 7px #484c66}
 #upBox #uDial:after{content:'';position:absolute;inset:-6px;border-radius:50%;background:repeating-conic-gradient(#a5b0e369 0deg 1deg,transparent 1deg 6deg);mask:radial-gradient(transparent 65%,black 66%);pointer-events:none}
 #upBox #uCenter{width:88%;height:88%;font-size:54px;background:radial-gradient(#38436b,#191d31 72%);box-shadow:inset 0 0 11px #0e1124}
 
-#upBox #uDot{inset:-10px;z-index:2;will-change:transform}
-#upBox #uDot:before{position:absolute;bottom:0;left:calc(50% - 10px);transform:rotate(180deg);width:20px;height:24px;background:linear-gradient(90deg,#ffb321 50%,#fff1ac 50%)}
-#uChance{font-variant-numeric:tabular-nums}
+#upBox #uCenter{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#080e27;container-type:inline-size;line-height:1.1}
+#upBox #uChance{font-variant-numeric:tabular-nums;color:white;font-size:22px;font-size:26cqi;font-weight:900}
+#upBox #uChance.compact{font-size:15px;font-size:16cqi}
+#uCenter small{font-size:11px;letter-spacing:1.6px;color:#adbadc}
+#upBox #uDot{inset:-12px;z-index:2;rotate:var(--start,0deg);filter:drop-shadow(0 0 4px #00cbffb0)}
+#uDot:before,#uDot:after{content:"";position:absolute;left:50%;transform:translateX(-50%);clip-path:polygon(0 0,50% 14%,100% 0,50% 100%)}
+#uDot:before{top:0;width:28px;height:34px;background:white}
+#uDot:after{top:5px;width:18px;height:21px;background:#00cbff}
 #upBox .uPair label{padding:7px 11px;background:linear-gradient(160deg,#414963,#22273c);box-shadow:inset 0 -3px #acb8db}
 #upBox .uPair label:last-child{background:linear-gradient(160deg,#364675,#20273d);box-shadow:inset 0 -3px #5587ff}
 #upBox .uPair span{min-height:44px}
@@ -423,8 +424,8 @@ body.game-focus .top{display:none}
   <h2 class="gamesTitle">🎮 ИГРЫ</h2><div class="gameCard"><div class="gameIcon">💠</div><div class="gameInfo"><h3>Апгрейд</h3><p>Сравни подарки и проверь шанс улучшения.</p><button class="playBtn" id="uOpen">Открыть</button></div></div>
 <section id="upBox" class="upCard">
 <div class="uHead"><strong>LION <em>UP</em></strong><select id="uMode" aria-label="Режим"><option value="real">Мой инвентарь</option><option value="balance">С баланса ⭐</option></select></div>
-<div id="uCash" hidden><span id="uBalance"></span><label>Ставка ⭐<input id="uAmount" type="number" min="1" max="10000" value="10" step="1" inputmode="numeric"></label></div><div id="uDial"><b id="uCenter" aria-hidden="true"></b><i id="uDot"></i></div>
-<div class="uOdds">Шанс улучшения <strong id="uChance"></strong></div>
+<div id="uCash" hidden><span id="uBalance"></span><label>Ставка ⭐<input id="uAmount" type="number" min="1" max="10000" value="10" step="1" inputmode="numeric"></label></div><div id="uDial"><b id="uCenter"><strong id="uChance"></strong><small>ШАНС</small></b><i id="uDot" aria-hidden="true"></i></div>
+
 <div class="uPair">
 <label id="uSource" role="button" aria-haspopup="dialog" tabindex="0"><small id="uInputLabel" style="display:inline">Ваш подарок</small><span id="uLeft"></span></label><select hidden id="uFrom" aria-label="Ваш подарок"></select>
 <label id="uTarget" role="button" tabindex="0">Хочу получить<span id="uRight"></span></label><select id="uTo" hidden aria-label="Желаемый подарок"></select>
@@ -1430,7 +1431,9 @@ const upgrader=(()=>{
   renderPicker(a,b);
   const pct=a&&b&&!waiting(b)?a.price*100/b.price:0;
   $('uDial').style.setProperty('--chance',pct+'%');
+  $('uDial').style.setProperty('--start',(-1.8*pct)+'deg');
   $('uChance').textContent=pct?formatChance.format(pct)+'%':'—';
+  $('uChance').classList.toggle('compact',$('uChance').textContent.length>5);
   $('uResult').textContent=waiting(b)?b.name+' · Нет подтверждённой цены':pct?a.emoji+' → '+b.emoji+' '+b.name:'Нет подходящих подарков';
   $('uBalance').textContent='Баланс '+balance+' ⭐';
   $('uRisk').textContent=waiting(b)?'Для ставки нужны свежая цена и вход через Telegram.':a&&!b?'Нет доступных целей дороже ставки. Проверьте цены в каталоге.':!a?(cash()?'Введите целую сумму от 1 до 10 000 ⭐':'Выберите подарок вне витрины или ставку с баланса.'):
@@ -1493,7 +1496,7 @@ const upgrader=(()=>{
    $('uBalance').textContent='Баланс '+state.balance+' ⭐';
    lastAngle=roll*360;
    const end='rotate('+(1080+lastAngle)+'deg)';
-   const spin=dot.animate&&dot.animate([{transform:dot.style.transform||'rotate(0deg)'},{transform:end}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:1550,easing:'cubic-bezier(.14,.68,.21,1)'}).finished.catch(()=>{});
+   const spin=dot.animate&&dot.animate([{transform:dot.style.transform||'rotate(0deg)'},{transform:end}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:1550,easing:'cubic-bezier(.32,.02,.18,1)'}).finished.catch(()=>{});
    applyState(state);
    await spin;
    dot.style.transform=end;finished=true;
