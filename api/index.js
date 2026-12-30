@@ -20,7 +20,7 @@ const REDIS_TOKEN =
 
 const CASE_COST = 30;
 const DAILY_COOLDOWN_MS = 24 * 60 * 60 * 1000;
-const validTopup = amount => Number.isInteger(amount) && amount >= 10 && amount <= 1000;
+const validTopup = amount => Number.isInteger(amount) && amount >= 10 && amount <= 10000;
 const ROCKET_GROWTH = 0.18;
 const MAX_ROCKET_BET = 10000;
 const PREMIUM_ROULETTE_COST = 70;
@@ -232,7 +232,7 @@ async function ensureWebhook(request) {
 }
 
 function parsePayload(payload) {
-  const match = /^lion:(\d+):([1-9]\d{1,3}):([a-f0-9]{16})$/.exec(String(payload || ''));
+  const match = /^lion:(\d+):([1-9]\d{1,4}):([a-f0-9]{16})$/.exec(String(payload || ''));
   if (!match) return null;
   return {
     userId: Number(match[1]),

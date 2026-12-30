@@ -45,7 +45,7 @@ for(const handler of [api,root]){
     assert.equal((await send('open-case',auth())).status,405);
     assert.equal((await send('webhook','',{},'wrong')).status,403);
     assert.equal((await send('webhook','',{update_id:1},hook)).status,200);
-    for(const amount of [9,1001,10.5,'137',null,[137]]){
+    for(const amount of [9,10001,10.5,'137',null,[137]]){
       assert.equal((await send('create-invoice',auth(),{amount})).status,400);
     }
     assert.equal((await send('create-invoice',auth(),{amount:10})).status,500);
@@ -79,7 +79,7 @@ test('refund controls',async()=>{
 
 test('custom Stars top-ups at checkout',async()=>{
   for(const handler of [api,root]){
-    for(const [value,ok] of [[9,false],[10,true],[137,true],[1000,true],[1001,false],[15.5,false]]){
+    for(const [value,ok] of [[9,false],[10,true],[137,true],[1000,true],[1001,true],[9999,true],[10000,true],[10001,false],[15.5,false]]){
       const q={id:'custom',currency:'XTR',invoice_payload:'lion:7:'+value+':0123456789abcdef',from:{id:7},total_amount:value};
       await call('webhook','',{update_id:100+value,pre_checkout_query:q},hook,handler);
       assert.equal(telegram.at(-1)[1].ok,ok);
