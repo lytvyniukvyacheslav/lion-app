@@ -1599,8 +1599,10 @@ const lionArena=(()=>{
   if(sec&&hit<=4)burst(0,0,age,'#ffdb80');
   if(r){
    const n=r.players.length,w=(r.winner||1)-1;
-   const size=Math.min(21,110/n),inner=size/Math.sin(Math.PI/Math.max(2,n));
-   const outer=130-size;
+   // Keep a shared orbit with enough room for the largest ball at impact.
+   const {radii,largest}=data;
+   const inner=largest*1.06/Math.sin(Math.PI/Math.max(2,n));
+   const outer=130-largest;
    function point(i,s){
     const a=tau*i/n+(sec?spin+s*1.36+.13*Math.sin(5*s):now/3200);
     const rank=(i-w+n)%n;
@@ -1616,7 +1618,7 @@ const lionArena=(()=>{
    for(let i=0;i<n;i++){
     const {x,y,dt,a}=point(i,sec);
     if(dt>.85)continue;
-    const tint=color(i),radius=size+(i===w?final*(32-size):0);
+    const tint=color(i),size=radii[i],radius=size+(i===w?final*(36-size):0);
     const edge=dt-(134-inner)/420;
     if(edge>=0)burst(134*Math.cos(a-edge*1.36),134*Math.sin(a-edge*1.36),edge,tint);
     if(dt>.46)continue;
@@ -1652,7 +1654,11 @@ const lionArena=(()=>{
   try{
    const result=await api(action,body?'POST':'GET',body);
    if(seq!==revision||token!==session)return;
-   data=result;received=performance.now();
+   const players=result.arena?.players||[];
+   const limit=Math.min(34,190/Math.max(1,players.length));
+   const radii=players.map(p=>limit*(.32+.68*Math.log10(p.bet)/4));
+   data={...result,radii,largest:radii.reduce((a,b)=>Math.max(a,b),0)};
+   received=performance.now();
    const r=data.arena;
    if(balance!==data.balance){balance=data.balance;update()}
    $('aPot').textContent='Банк '+(r.pot||0)+' ⭐';
