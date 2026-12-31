@@ -1513,7 +1513,13 @@ for(const [theme,slug] of [['storm','electric-skull'],['oracle','crystal-ball']]
  };
 }
 $('neonCover').innerHTML=nftMarkup({slug:'ion-gem'});
-const oracleReel=goldReel.map((g,i)=>({...g,chance:i===6?10:i===3?4:g.chance}));
+// Oracle pays 90% of the Premium win frequency. Slot 3 is the empty outcome.
+function oraclePool(base){
+ const tenths=base.map((g,i)=>i===3?0:Math.round(g.chance*9));
+ tenths[3]=1000-tenths.reduce((a,b)=>a+b,0);
+ return base.map((g,i)=>({...g,chance:tenths[i]/10}));
+}
+const oracleReel=oraclePool(goldReel);
 const nftReel=[["fresh-socks",35],["lunar-snake",30],["mood-pack",15],["evil-eye",12],["crystal-ball",6],["electric-skull",2]].map(([slug,chance])=>({
  slug,key:'nft-'+slug,name:marketData.find(g=>g.slug===slug).name,emoji:'💎',withdrawOnly:true,chance
 }));

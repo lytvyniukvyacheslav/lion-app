@@ -309,7 +309,13 @@ const NFT_CASE=[["fresh-socks",35],["lunar-snake",30],["mood-pack",15],["evil-ey
   if(!gift)throw Error('Unknown case gift '+slug);
   return {...gift,slot,chance};
 });
-const ORACLE_PRIZES=PREMIUM_PRIZES.map(p=>({...p,chance:p.withdrawOnly?10:p.nothing?4:p.chance}));
+// Oracle pays 90% of the Premium win frequency. Slot 3 is the empty outcome.
+function oraclePool(base){
+ const tenths=base.map((g,i)=>i===3?0:Math.round(g.chance*9));
+ tenths[3]=1000-tenths.reduce((a,b)=>a+b,0);
+ return base.map((g,i)=>({...g,chance:tenths[i]/10}));
+}
+const ORACLE_PRIZES=oraclePool(PREMIUM_PRIZES);
 
 function pickPremiumPrize(pool=PREMIUM_PRIZES,source='premium-roulette') {
   const r = secureRandom() * 100;
