@@ -1,3 +1,4 @@
+import {catalog} from '../lib/gift-catalog.js';
 import {marketKey,refreshMarket} from '../lib/market.js';
 import {upgrade,nftEnabled} from '../lib/upgrade.js';
 import {sharedArena} from '../lib/arena.js';
@@ -302,10 +303,18 @@ function pickDailyPrize() {
 }
 
 
-function pickPremiumPrize() {
+const NFT_CASE_COST=399;
+const NFT_CASE=[["fresh-socks",35],["lunar-snake",30],["mood-pack",15],["evil-eye",12],["crystal-ball",6],["electric-skull",2]].map(([slug,chance],slot)=>{
+  const gift=catalog.find(g=>g.key==='nft-'+slug && g.withdrawOnly);
+  if(!gift)throw Error('Unknown case gift '+slug);
+  return {...gift,slot,chance};
+});
+const ORACLE_PRIZES=PREMIUM_PRIZES.map(p=>({...p,chance:p.withdrawOnly?10:p.nothing?4:p.chance}));
+
+function pickPremiumPrize(pool=PREMIUM_PRIZES,source='premium-roulette') {
   const r = secureRandom() * 100;
   let sum = 0;
-  for (const prize of PREMIUM_PRIZES) {
+  for (const prize of pool) {
     sum += prize.chance;
     if (r < sum) {
       return {
@@ -317,7 +326,7 @@ function pickPremiumPrize() {
         emoji: prize.emoji,
         nothing: Boolean(prize.nothing),
         withdrawOnly: Boolean(prize.withdrawOnly),
-        source: 'premium-roulette',
+        source,
       };
     }
   }
@@ -1571,9 +1580,12 @@ async function handleAction(request, action) {
   }
 
 
-  if (action === 'premium-roulette') {
+  if (['premium-roulette','oracle-case','nft-case'].includes(action)) {
     if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
-    const prize = pickPremiumPrize();
+    const nft=action==='nft-case';
+    const cost=nft?NFT_CASE_COST:PREMIUM_ROULETTE_COST;
+    const prize=pickPremiumPrize(nft?NFT_CASE:action==='oracle-case'?ORACLE_PRIZES:PREMIUM_PRIZES,action);
+    if(nft && !prize.withdrawOnly)return reply({error:'UNAVAILABLE'},503);
     const prizeJson = JSON.stringify(prize);
     const script = ledger + `
       local bal = tonumber(redis.call('HGET', KEYS[1], 'balance') or '0')
@@ -1590,7 +1602,7 @@ async function handleAction(request, action) {
       return bal - tonumber(ARGV[1])
     `;
     const result = Number(await redis([
-      'EVAL', script, 1, userKey(userId), PREMIUM_ROULETTE_COST, prizeJson, prize.nothing ? '1' : '0',
+      'EVAL', script, 1, userKey(userId), cost, prizeJson, prize.nothing ? '1' : '0',
     ]));
     if (result === -1) return reply({ error: 'INSUFFICIENT_BALANCE', balance: (await getState(userId)).balance }, 402);
     if (result === -2) return reply({ error: 'PENDING_PRIZE' }, 409);

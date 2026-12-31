@@ -474,6 +474,20 @@ body.game-focus .top{display:none}
 #caseShelf button,#caseDetail> :not([hidden]){animation:caseEnter .3s ease-out both}
 @keyframes caseEnter{from{opacity:0;transform:translateY(12px)}}
 }
+</style><style>
+#caseDetail .adminChance{display:none!important}
+#dropRates{margin:14px 0;padding:14px;background:#151e39;border-radius:16px;color:#dce6ff}
+#dropRates summary{cursor:pointer;font-weight:700}
+#dropRates p{display:flex;justify-content:space-between;margin:9px 0 0}
+#rewardGrid .reward{min-width:0;overflow-wrap:anywhere}
+#rewardGrid .price{display:block;font-size:15px}
+#rewardGrid .emoji img{width:64px;height:64px;object-fit:contain}
+#caseDetail #neonTrack span{height:100px;gap:2px}
+#neonTrack em{font:700 11px system-ui;color:#ffdc80}
+#nftVault{text-align:center;background:radial-gradient(ellipse at top,#44346e,#0c1830)}
+#nftVault>img.nftArt{width:115px;height:115px}
+#nftVault p{font-size:14px;color:#ccdaef}
+#caseShelf button:last-child{grid-column:1/-1;grid-template-columns:1fr 1fr 1fr;align-items:center}
 </style></head>
 <body>
 <div class="app">
@@ -498,6 +512,11 @@ body.game-focus .top{display:none}
 <button id="openCases" hidden></button>
 <div id="caseShelf"></div>
 <div id="caseDetail" hidden>
+  <section class="case" id="nftVault">
+    <div class="caseHead"><h2>NFT • СИЯНИЕ</h2><div class="pill">399 ⭐</div></div>
+    <p>Один из шести NFT в каждом кейсе. Сохраните подарок в инвентарь и запросите вывод. Продажи за Stars нет.</p>
+    <button class="primary" id="nftSpin" disabled>ОТКРЫТЬ · 399 ⭐</button>
+  </section>
   <div class="case">
     <div class="caseHead"><h2>КЕЙС LION</h2><div class="pill">30 ⭐</div></div>
     <div class="roulette">
@@ -510,18 +529,18 @@ body.game-focus .top{display:none}
     <div class="caseHead"><h2>✦ НЕОН</h2><div class="pill">30 ⭐</div></div>
     <div id="neonCover" aria-hidden="true"></div>
     <div id="neonWindow" aria-hidden="true"><div id="neonTrack"></div></div>
-    <p>Призы и шансы как в Lion. Без приза — 16%.</p>
+    <p>Призы и шансы как в Lion. Возможен пустой результат.</p>
     <button type="button" class="primary" id="neonSpin" disabled>ОТКРЫТЬ НЕОН · 30 ⭐</button>
   </section>
   <div id="duoCases">
     <article id="stormCard">
       <h3>ГРОЗА</h3><div class="duoArt" id="stormArt" aria-hidden="true"></div>
-      <p>Призы и шансы Lion<br>Без приза — 16%</p>
+      <p>Призы и шансы Lion<br>Возможен пустой результат</p>
       <button id="stormSpin" disabled>Открыть · 30 ⭐</button>
     </article>
     <article id="oracleCard">
       <h3>ОРАКУЛ</h3><div class="duoArt" id="oracleArt" aria-hidden="true"></div>
-      <p>Как в «Премиуме»<br>Без приза — 12%</p>
+      <p>Подарки и случайный NFT<br>Возможен пустой результат</p>
       <button id="oracleSpin" disabled>Открыть · 70 ⭐</button>
     </article>
   </div>
@@ -530,11 +549,11 @@ body.game-focus .top{display:none}
     <p class="dailyText">Можно открыть бесплатно один раз в 24 часа.</p>
     <div id="dailyChest" class="loot mint"></div>
     <div class="dailyRewards">
-      <div class="dailyReward"><b>1 ⭐</b><small class="adminChance">40.75%</small></div>
-      <div class="dailyReward"><b>2 ⭐</b><small class="adminChance">25%</small></div>
-      <div class="dailyReward"><b>3 ⭐</b><small class="adminChance">18.75%</small></div>
-      <div class="dailyReward"><b>4 ⭐</b><small class="adminChance">12.5%</small></div>
-      <div class="dailyReward"><b id="dailyBearArt">🧸</b><small class="adminChance">3%</small></div>
+      <div class="dailyReward"><b>1 ⭐</b></div>
+      <div class="dailyReward"><b>2 ⭐</b></div>
+      <div class="dailyReward"><b>3 ⭐</b></div>
+      <div class="dailyReward"><b>4 ⭐</b></div>
+      <div class="dailyReward"><b id="dailyBearArt">🧸</b></div>
     </div>
     <button id="dailySpin" class="primary">ОТКРЫТЬ БЕСПЛАТНО</button>
     <div id="dailyTimer" class="dailyTimer"></div>
@@ -621,20 +640,12 @@ body.game-focus .top{display:none}
 
   <div class="gameCard">
     <div class="gameIcon"><svg aria-hidden="true" width="72" height="72" viewBox="0 0 100 100"><defs><linearGradient id="cases-gold" x2="25%" y2="100%"><stop offset="0" stop-color="#fffbc2"/><stop offset="0.3333333333333333" stop-color="#ffcb45"/><stop offset="0.6666666666666666" stop-color="#ec730d"/><stop offset="1" stop-color="#ffbc32"/></linearGradient><linearGradient id="cases-ice" x2="25%" y2="100%"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#bdeeff"/><stop offset="1" stop-color="#598ee5"/></linearGradient><linearGradient id="cases-pink" x2="25%" y2="100%"><stop offset="0" stop-color="#ffb5fa"/><stop offset="0.5" stop-color="#fb4696"/><stop offset="1" stop-color="#9c1555"/></linearGradient><linearGradient id="cases-violet" x2="25%" y2="100%"><stop offset="0" stop-color="#d5bfff"/><stop offset="0.5" stop-color="#875aff"/><stop offset="1" stop-color="#38208c"/></linearGradient><linearGradient id="cases-dark" x2="25%" y2="100%"><stop offset="0" stop-color="#7786bd"/><stop offset="0.5" stop-color="#303560"/><stop offset="1" stop-color="#0e122c"/></linearGradient><linearGradient id="cases-blue" x2="25%" y2="100%"><stop offset="0" stop-color="#d5ffff"/><stop offset="0.5" stop-color="#2ae2ff"/><stop offset="1" stop-color="#3152ea"/></linearGradient><radialGradient id="cases-halo"><stop stop-color="#6b4631"/><stop offset="1" stop-color="#161329"/></radialGradient><linearGradient id="cases-steel"><stop stop-color="#7796c8"/><stop offset=".19" stop-color="#f5fdff"/><stop offset=".45" stop-color="#fff"/><stop offset=".49" stop-color="#c7d8fa"/><stop offset=".8" stop-color="#93a9d4"/><stop offset="1" stop-color="#59658e"/></linearGradient><linearGradient id="cases-fin" x2="90%" y2="45%"><stop stop-color="#dfc2ff"/><stop offset=".5" stop-color="#8559ff"/><stop offset="1" stop-color="#4426ac"/></linearGradient><linearGradient id="cases-jet" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".28" stop-color="#38fcff"/><stop offset=".7" stop-color="#2884ff"/><stop offset="1" stop-color="#663dff"/></linearGradient></defs><path fill="url(#cases-violet)" stroke="#b199ff" stroke-width="2" d="M7 47V34Q7 14 26 14H74Q93 14 93 34V47ZM9 53H91V79Q91 88 82 88H18Q9 88 9 79Z"/><path fill="url(#cases-gold)" d="M4 44H96V55H4ZM18 44V30Q18 14 28 14H37Q29 15 29 30V44ZM82 44V30Q82 14 72 14H63Q71 15 71 30V44ZM17 55H28V87H17ZM72 55H83V87H72Z"/><path fill="url(#cases-gold)" stroke="#ffeba9" stroke-width="2" d="M50 34 67 45 64 63 50 72 36 63 33 45Z"/><path fill="#4b206b" d="M50 43 58 52 50 62 42 52Z"/></svg></div>
-    <div class="gameInfo"><h3>Премиум-кейс 70 ⭐</h3><p>Подарки, ZERO и шанс 2% на Random NFT.</p><button class="playBtn" id="openPremium">Играть</button></div>
+    <div class="gameInfo"><h3>Премиум-кейс 70 ⭐</h3><p>Подарки, ZERO и Random NFT.</p><button class="playBtn" id="openPremium">Играть</button></div>
   </div>
   <div class="premiumBox" id="premiumBox">
     <div class="premiumHead"><div><h3>🎁 Премиум-кейс</h3><div class="premiumSub">Открытие — 70 ⭐</div></div><div class="pill">70 ⭐</div></div>
     <div id="premiumChest" class="loot gold"></div>
-    <div class="premiumChances">
-      <div class="pChance"><span>🎂 Торт</span><b>22%</b></div>
-      <div class="pChance"><span>🍾 Шампанское</span><b>22%</b></div>
-      <div class="pChance"><span>💐 Букет</span><b>22%</b></div>
-      <div class="pChance"><span>ZERO</span><b>12%</b></div>
-      <div class="pChance"><span>💎 Алмаз</span><b>10%</b></div>
-      <div class="pChance"><span>🏆 Кубок</span><b>10%</b></div>
-      <div class="pChance"><span>🖼️ Random NFT</span><b>2%</b></div>
-    </div>
+
     <button class="premiumSpin" id="premiumSpin">ОТКРЫТЬ · 70 ⭐</button>
     <div class="premiumStatus" id="premiumStatus">Результат выбирается сервером по указанным шансам.</div>
   </div>
@@ -769,7 +780,7 @@ function showStats(){
 
 function giftBy(g){if(!g)return null;const base=G.find(x=>x.key===g.key)||G.find(x=>x.name===g.name)||{};return {...base,...g,emoji:g.emoji||base.emoji||'🎁'}}
 function giftVisual(g,cls='emoji'){const zero=g&&g.key==='none';return `<div class="${cls}"${zero?' style="font-size:28px;font-weight:1000;letter-spacing:1.5px"':''}>${nftMarkup(g)}</div>`}
-function buildRewards(){$('rewardGrid').innerHTML=G.map(g=>`<div class="reward">${giftVisual(g)}<div class="name">${g.name}</div>${badge(g)}<div class="price">${g.price?g.price+' ⭐':'0 ⭐'}</div><div class="chance adminChance">${g.chance}%</div></div>`).join('')}
+function buildRewards(){$('rewardGrid').innerHTML=G.map(g=>`<div class="reward">${giftVisual(g)}<div class="name">${g.name}</div>${badge(g)}<div class="price">${g.price?g.price+' ⭐':'0 ⭐'}</div></div>`).join('')}
 function formatCountdown(ms){const total=Math.max(0,Math.ceil(ms/1000));const h=Math.floor(total/3600),m=Math.floor((total%3600)/60),s=total%60;return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`}
 function updateDailyUI(){const b=$('dailySpin'),t=$('dailyTimer');if(!b||!t)return;const left=Number(dailyNextAt||0)-Date.now();const available=left<=0;$('dailyStatus').textContent=!initData?'К кейсу →':available?'Бесплатно →':formatCountdown(left);b.disabled=!available||busy||!initData;b.textContent=available?'ОТКРЫТЬ БЕСПЛАТНО':'ДОСТУПНО ЧЕРЕЗ '+formatCountdown(left);t.textContent=available?'Ежедневный подарок уже доступен 🎁':'Следующий бесплатный кейс через '+formatCountdown(left)}
 function updateShareTaskUI(){const b=$('shareTaskButton'),t=$('shareTaskTimer');if(!b||!t)return;const left=Number(shareNextAt||0)-Date.now();const available=left<=0;b.disabled=!available||shareBusy||!initData;b.textContent=available?(shareBusy?'ОТКРЫВАЕМ…':'ПОДЕЛИТЬСЯ · +2 ⭐'):'ДОСТУПНО ЧЕРЕЗ '+formatCountdown(left);t.textContent=available?'Можно получить +2 ⭐ сейчас':'Следующая награда через '+formatCountdown(left)}
@@ -784,6 +795,7 @@ function update(){
     $('adminOpen').style.display=isAdmin?'block':'none';
   }
   const locked=busy||premiumBusy||!!pending||!initData;
+  $('nftSpin').disabled=locked||balance<399;
   $('stormSpin').disabled=locked||balance<CASE;
   $('oracleSpin').disabled=locked||balance<70;
   spin.disabled=balance<CASE||locked;$('neonSpin').disabled=spin.disabled||!!pending;$('note').classList.toggle('show',balance<CASE);
@@ -829,7 +841,7 @@ function applyState(s){
  if(!log.children.length)log.textContent='Пока нет попыток';
 balance=Number(s.balance||0);opened=Number(s.opened||0);sold=Number(s.sold||0);inventory=(s.inventory||[]).map(giftBy);withdrawals=s.withdrawals||[];betHistory=Array.isArray(s.betHistory)?s.betHistory:[];dailyNextAt=Number(s.dailyNextAt||0);shareNextAt=Number(s.shareNextAt||0);tasks=s.tasks&&typeof s.tasks==='object'?s.tasks:{channel:false,chat:false};isAdmin=Boolean(s.isAdmin)||Number(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.id)===OWNER_TELEGRAM_ID;pending=giftBy(s.pending);mines=s.mines||null;update();if($('games').classList.contains('focus-upgrade'))upgrader.stateChanged()}
 async function refreshState(){try{const s=await api('state');applyState(s);if(pending&&!$('win').classList.contains('show'))showWin(pending)}catch(e){console.error(e);update()}}
-function showWin(w){w=giftBy(w);const instant=Boolean(w.creditOnly);pending=instant||w.nothing?null:w;renderGiftArt($('wemoji'),w);$('wemoji').style.fontSize=w.key==='none'?'42px':'94px';$('wname').textContent=instant?'Начислено на баланс':(w.nothing?'Ничего не выпало':w.name+(giftRank(w)?' · '+giftRank(w)[0]:''));$('wprice').textContent=instant?'+'+Number(w.dailyStars||w.price||0)+' ⭐':(w.price?w.price+' ⭐':'0 ⭐');$('winActions').style.display=(w.nothing||instant)?'none':'grid';$('sellNow').style.display=w.withdrawOnly?'none':'';$('keep').style.gridColumn=w.withdrawOnly?'1/-1':'';$('nothingClose').style.display=(w.nothing||instant)?'block':'none';$('win').classList.add('show')}
+function showWin(w){w=giftBy(w);const instant=Boolean(w.creditOnly);pending=instant||w.nothing?null:w;renderGiftArt($('wemoji'),w);$('wemoji').style.fontSize=w.key==='none'?'42px':'94px';$('wname').textContent=instant?'Начислено на баланс':(w.nothing?'Ничего не выпало':w.name+(giftRank(w)?' · '+giftRank(w)[0]:''));$('wprice').textContent=w.source==='nft-case'?'NFT · только вывод':instant?'+'+Number(w.dailyStars||w.price||0)+' ⭐':(w.price?w.price+' ⭐':'0 ⭐');$('winActions').style.display=(w.nothing||instant)?'none':'grid';$('sellNow').style.display=w.withdrawOnly?'none':'';$('keep').style.gridColumn=w.withdrawOnly?'1/-1':'';$('nothingClose').style.display=(w.nothing||instant)?'block':'none';$('win').classList.add('show')}
 function chest(id,tone){
  const el=$(id);
  el.innerHTML=`<svg viewBox="0 0 240 214" aria-hidden="true">
@@ -873,12 +885,15 @@ function neonTiles(items){
    if(g.nothing||g.key==='none')art.textContent='—';else renderGiftArt(art,g);
    label.textContent=g.name;
    tile.append(art,label);
+   if(g.price&&!g.withdrawOnly){
+     const value=document.createElement('em');value.textContent=g.price+' ⭐';tile.append(value);
+   }
    return tile;
  }));
 }
 const goldReel=[['Торт','🎂',22],['Шампанское','🍾',22],['Букет','💐',22],['Ничего','—',12],['Алмаз','💎',10],['Кубок','🏆',10],['Random NFT','🖼️',2]].map(([name,emoji,chance])=>({name,emoji,chance}));
 async function neonReveal(w,gold=false){
- const pool=gold?goldReel:G;
+ const pool=Array.isArray(gold)?gold:gold?goldReel:G;
  $('neonWindow').scrollIntoView({block:'nearest'});
  const track=$('neonTrack'), stop=32;
  const items=Array.from({length:stop+4},()=>{let r=Math.random()*100;return pool.find(g=>(r-=g.chance)<0)||pool[0]});
@@ -1481,13 +1496,13 @@ for(const [theme,slug] of [['storm','electric-skull'],['oracle','crystal-ball']]
    busy=true;
    update();
    try{
-     const data=await api(oracle?'premium-roulette':'open-case','POST',{});
+     const data=await api(oracle?'oracle-case':'open-case','POST',{});
      balance=Number(data.balance);
      const w=giftBy(data.prize);
      pending=w.nothing?null:w;
      update();
      try{
-       await neonReveal(w,oracle);
+       await neonReveal(w,oracle?oracleReel:G);
      }catch(err){console.warn(err)}
      showWin(w);
      await refreshState();
@@ -1498,16 +1513,44 @@ for(const [theme,slug] of [['storm','electric-skull'],['oracle','crystal-ball']]
  };
 }
 $('neonCover').innerHTML=nftMarkup({slug:'ion-gem'});
+const oracleReel=goldReel.map((g,i)=>({...g,chance:i===6?10:i===3?4:g.chance}));
+const nftReel=[["fresh-socks",35],["lunar-snake",30],["mood-pack",15],["evil-eye",12],["crystal-ball",6],["electric-skull",2]].map(([slug,chance])=>({
+ slug,key:'nft-'+slug,name:marketData.find(g=>g.slug===slug).name,emoji:'💎',withdrawOnly:true,chance
+}));
+$('nftVault').querySelector('p').insertAdjacentHTML('beforebegin',nftMarkup({slug:'electric-skull'}));
+$('nftSpin').onclick=async()=>{
+ if(busy||premiumBusy||pending||!initData||balance<399)return;
+ busy=true;update();
+ try{
+   const data=await api('nft-case','POST',{});
+   balance=Number(data.balance);pending=giftBy(data.prize);update();
+   try{await neonReveal(pending,nftReel)}catch(e){console.warn(e)}
+   showWin(data.prize);
+   await refreshState();
+ }catch(e){
+   if(!['PENDING_PRIZE','INSUFFICIENT_BALANCE'].includes(e.message))alert('Кейс: '+e.message);
+   await refreshState();
+ }finally{busy=false;update()}
+};
 const caseList=[
  ['Неон','ion-gem','neonSpin',30,'#27788e'],
  ['Гроза','electric-skull','stormSpin',30,'#345bac'],
  ['Оракул','crystal-ball','oracleSpin',70,'#8b47ad'],
  ['Премиум','diamond-ring','premiumSpin',70,'#945831'],
  ['Lion','loot-bag','spin',30,'#6544a2'],
- ['Ежедневный','toy-bear','dailySpin',0,'#22796e']
+ ['Ежедневный','toy-bear','dailySpin',0,'#22796e'],
+ ['Сияние NFT','electric-skull','nftSpin',399,'#5251ac']
 ];
 const detail=$('caseDetail'),shelf=$('caseShelf');
 detail.append($('premiumBox'));
+const rates=document.createElement('details');
+rates.id='dropRates';detail.append(rates);
+function displayRates(pool){
+ rates.open=false;
+ const rows=new Map();
+ for(const g of pool)rows.set(g.name,(rows.get(g.name)||0)+g.chance);
+ rates.innerHTML='<summary>Шансы выпадения</summary>'+Array.from(rows,([name,chance])=>'<p>'+name+'<b>'+chance+'%</b></p>').join('');
+}
 function selectCase(index){
  if(busy||premiumBusy)return;
  shelf.hidden=index!=null;
@@ -1520,12 +1563,18 @@ function selectCase(index){
    $(key).closest('.case,article,.dailyCase,.premiumBox').hidden=key!==id;
  }
  $('duoCases').hidden=!['stormSpin','oracleSpin'].includes(id);
- detail.querySelector('.rewards').hidden=cost!==30;
+ const pool=id==='nftSpin'?nftReel:id==='oracleSpin'?oracleReel:cost===70?goldReel:G;
+ displayRates(cost?pool:[['1 ⭐',37.5],['2 ⭐',25],['3 ⭐',18.75],['4 ⭐',12.5],['Мишка',6.25]].map(([name,chance])=>({name,chance})));
+ const rewards=detail.querySelector('.rewards');
+ rewards.hidden=!cost;
+ if(cost===30)buildRewards();
+ else if(cost)$('rewardGrid').innerHTML=pool.map(g=>'<div class="reward">'+giftVisual(g)+'<div class="name">'+g.name+'</div></div>').join('');
+ detail.append(rewards,rates);
  if(cost){
    $(id).before($('neonWindow'));
    detail.style.setProperty('--marker',tint);
    $('neonTrack').style.transform='translateX(-196px)';
-   neonTiles(cost===70?goldReel:[G[4],G[1],G[7],G[5],G[6]]);
+   neonTiles(cost===30?[G[4],G[1],G[7],G[5],G[6]]:pool);
  }
 }
 caseList.forEach(([name,slug,id,cost,tint],index)=>{
@@ -1539,10 +1588,11 @@ $('openCases').onclick=()=>{enterGameFocus('cases','Кейсы');selectCase(null
 $('dailyLink').onclick=()=>{$('casesHub').click();selectCase(5)};
 neonTiles([G[4],G[1],G[7],G[5],G[6]]);
 function renderGiftArt(element,g){
- if(Object.prototype.hasOwnProperty.call(standardArt,g.emoji))element.innerHTML=nftMarkup(g);
+ if(g.key==='torch'||g.key?.startsWith('nft-')||Object.prototype.hasOwnProperty.call(standardArt,g.emoji))element.innerHTML=nftMarkup(g);
  else element.textContent=g.emoji||'🎁'
 }
 function nftMarkup(g){
+ if(g.key==='torch')return '<img class="nftArt" alt="Факел" src="data:image/webp;base64,'+nftImages['chill-flame']+'">';
  if(!g.slug&&!g.key?.startsWith('nft-')&&Object.prototype.hasOwnProperty.call(standardArt,g.emoji))
   return '<img class="nftArt" alt="'+g.emoji+'" src="'+standardArt[g.emoji]+'">';
  const slug=g.slug||g.key?.replace(/^nft-/,'');

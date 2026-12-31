@@ -233,4 +233,20 @@ for row in sys.stdin:
   await cmd('HSET',u,'inventory',JSON.stringify([{...held,id:'eeff001122334455'}]));
   assert.equal((await upgrade(force(373),u,{...nftWager,id:'eeff001122334455'})).won,false);
   assert.equal(await cmd('HGET',u,'inventory'),'[]');
+
+  await cmd('HSET',u,'balance','398','withdrawals','[]','pending','');
+  await call('nft-case',{price:1},402);
+  await cmd('HSET',u,'balance','1000');
+  const draw=await call('nft-case',{price:1});
+  assert.equal(draw.balance,601);
+  assert.match(draw.prize.key,/^nft-/);
+  assert.equal(draw.prize.withdrawOnly,true);
+  await call('nft-case',{},409);
+  await call('sell-pending',{},409);
+  await call('keep');
+  await call('withdraw-gift',{id:draw.prize.id});
+  assert.equal(JSON.parse(await cmd('HGET',u,'withdrawals'))[0].gift.key,draw.prize.key);
+  const oracle=await call('oracle-case');
+  assert.equal(oracle.balance,531);
+  assert.equal(oracle.prize.source,'oracle-case');
 });
