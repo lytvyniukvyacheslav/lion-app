@@ -303,12 +303,17 @@ function pickDailyPrize() {
 }
 
 
-const NFT_CASE_COST=399;
-const NFT_CASE=[["fresh-socks",35],["lunar-snake",30],["mood-pack",15],["evil-eye",12],["crystal-ball",6],["electric-skull",2]].map(([slug,chance],slot)=>{
-  const gift=catalog.find(g=>g.key==='nft-'+slug && g.withdrawOnly);
-  if(!gift)throw Error('Unknown case gift '+slug);
-  return {...gift,slot,chance};
-});
+const nftCases=[{"id":"glow","name":"Сияние","cover":"electric-skull","tint":"#5251ac","cost":649,"gifts":[["fresh-socks",35],["lunar-snake",30],["mood-pack",15],["evil-eye",12],["crystal-ball",6],["electric-skull",2]]},
+{"id":"dessert","name":"Десерт","cover":"whip-cupcake","tint":"#b94e81","cost":449,"gifts":[["whip-cupcake",40],["ice-cream",30],["lol-pop",20],["mousse-cake",7],["bunny-muffin",3]]},
+{"id":"orbit","name":"Орбита","cover":"stellar-rocket","tint":"#216c9e","cost":849,"gifts":[["stellar-rocket",40],["moon-pendant",30],["hanging-star",20],["crystal-ball",8],["ion-gem",2]]},
+{"id":"lux","name":"Люкс","cover":"diamond-ring","tint":"#ad742b","cost":1999,"gifts":[["top-hat",40],["valentine-box",30],["eternal-rose",15],["diamond-ring",10],["mini-oscar",5]]}];
+function casePool(entry){
+ return entry.gifts.map(([slug,chance],slot)=>{
+   const gift=catalog.find(g=>g.key==='nft-'+slug && g.withdrawOnly);
+   if(!gift)throw Error('Unknown case gift '+slug);
+   return {...gift,slot,chance};
+ });
+}
 // Oracle pays 90% of the Premium win frequency. Slot 3 is the empty outcome.
 function oraclePool(base){
  const tenths=base.map((g,i)=>i===3?0:Math.round(g.chance*9));
@@ -1603,8 +1608,12 @@ async function handleAction(request, action) {
   if (['premium-roulette','oracle-case','nft-case'].includes(action)) {
     if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
     const nft=action==='nft-case';
-    const cost=nft?NFT_CASE_COST:PREMIUM_ROULETTE_COST;
-    const prize=pickPremiumPrize(nft?NFT_CASE:action==='oracle-case'?ORACLE_PRIZES:PREMIUM_PRIZES,action);
+    const order=nft?await readObject(request):null;
+    const entry=nft?nftCases.find(c=>c.id===order.caseId):null;
+    if(nft&&(!entry||order.cost!==entry.cost))return reply({error:'CASE_PRICE_CHANGED'},409);
+    const cost=nft?entry.cost:PREMIUM_ROULETTE_COST;
+    const prize=pickPremiumPrize(nft?casePool(entry):action==='oracle-case'?ORACLE_PRIZES:PREMIUM_PRIZES,action);
+    if(nft)prize.caseId=entry.id;
     if(nft && !prize.withdrawOnly)return reply({error:'UNAVAILABLE'},503);
     const prizeJson = JSON.stringify(prize);
     const script = ledger + `
