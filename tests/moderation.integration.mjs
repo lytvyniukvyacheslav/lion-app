@@ -310,7 +310,7 @@ for row in sys.stdin:
   await put();
   assert.equal((await upgrade(force(418),u,multi)).won,false);
   assert.deepEqual(JSON.parse(await cmd('HGET',u,'inventory')),[group[4]]);
-  for(const [caseId,cost] of [['dessert',449],['orbit',849],['lux',1999]]){
+  for(const [caseId,cost] of [['dessert',449],['orbit',849],['lux',1999],['frost',619],['magic',749],['knight',1499]]){
     await cmd('HSET',u,'balance','5000','pending','');
     const result=await call('nft-case',{caseId,cost});
     assert.equal(result.balance,5000-cost);

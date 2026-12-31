@@ -306,7 +306,10 @@ function pickDailyPrize() {
 const nftCases=[{"id":"glow","name":"Сияние","cover":"electric-skull","tint":"#5251ac","cost":649,"gifts":[["fresh-socks",35],["lunar-snake",30],["mood-pack",15],["evil-eye",12],["crystal-ball",6],["electric-skull",2]]},
 {"id":"dessert","name":"Десерт","cover":"whip-cupcake","tint":"#b94e81","cost":449,"gifts":[["whip-cupcake",40],["ice-cream",30],["lol-pop",20],["mousse-cake",7],["bunny-muffin",3]]},
 {"id":"orbit","name":"Орбита","cover":"stellar-rocket","tint":"#216c9e","cost":849,"gifts":[["stellar-rocket",40],["moon-pendant",30],["hanging-star",20],["crystal-ball",8],["ion-gem",2]]},
-{"id":"lux","name":"Люкс","cover":"diamond-ring","tint":"#ad742b","cost":1999,"gifts":[["top-hat",40],["valentine-box",30],["eternal-rose",15],["diamond-ring",10],["mini-oscar",5]]}];
+{"id":"lux","name":"Люкс","cover":"diamond-ring","tint":"#ad742b","cost":1999,"gifts":[["top-hat",40],["valentine-box",30],["eternal-rose",15],["diamond-ring",10],["mini-oscar",5]]},
+{"id":"frost","name":"Мороз","cover":"snow-globe","tint":"#247ba8","cost":619,"gifts":[["xmas-stocking",42],["winter-wreath",28],["snow-mittens",14],["snow-globe",9],["jingle-bells",5],["santa-hat",2]]},
+{"id":"magic","name":"Магия","cover":"magic-potion","tint":"#8746be","cost":749,"gifts":[["hex-pot",30],["witch-hat",30],["spy-agaric",20],["flying-broom",15],["love-potion",3],["magic-potion",2]]},
+{"id":"knight","name":"Рыцарь","cover":"heroic-helmet","tint":"#996032","cost":1499,"gifts":[["victory-medal",30],["light-sword",30],["myth-mask",20],["neko-helmet",14],["ion-gem",5],["heroic-helmet",1]]}];
 function casePool(entry){
  return entry.gifts.map(([slug,chance],slot)=>{
    const gift=catalog.find(g=>g.key==='nft-'+slug && g.withdrawOnly);
