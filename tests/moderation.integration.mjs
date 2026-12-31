@@ -248,12 +248,12 @@ for row in sys.stdin:
   assert.equal(await cmd('HGET',u,'inventory'),'[]');
 
   await cmd('HSET',u,'balance','398','withdrawals','[]','pending','');
-  const glow={caseId:'glow',cost:970};
+  const glow={caseId:'glow',cost:1499};
   await call('nft-case',{caseId:'glow',cost:399},409);
   await call('nft-case',glow,402);
-  await cmd('HSET',u,'balance','1500');
+  await cmd('HSET',u,'balance','2500');
   const draw=await call('nft-case',glow);
-  assert.equal(draw.balance,1500-glow.cost);
+  assert.equal(draw.balance,2500-glow.cost);
   assert.match(draw.prize.key,/^nft-/);
   assert.equal(draw.prize.withdrawOnly,true);
   await call('nft-case',glow,409);
@@ -262,7 +262,7 @@ for row in sys.stdin:
   await call('withdraw-gift',{id:draw.prize.id});
   assert.equal(JSON.parse(await cmd('HGET',u,'withdrawals'))[0].gift.key,draw.prize.key);
   const oracle=await call('oracle-case');
-  assert.equal(oracle.balance,1430-glow.cost);
+  assert.equal(oracle.balance,2430-glow.cost);
   assert.equal(oracle.prize.source,'oracle-case');
 
   await cmd('FLUSHDB'); // Isolate this scenario in the in-memory test database.
@@ -320,10 +320,10 @@ for row in sys.stdin:
   await put();
   assert.equal((await upgrade(force(418),u,multi)).won,false);
   assert.deepEqual(JSON.parse(await cmd('HGET',u,'inventory')),[group[4]]);
-  for(const [caseId,cost] of [['dessert',742],['orbit',1238],['lux',2768],['frost',1034],['magic',1081],['knight',2174]]){
-    await cmd('HSET',u,'balance','5000','pending','');
+  for(const [caseId,cost] of [['dessert',1146],['orbit',1913],['lux',4277],['frost',1598],['magic',1670],['knight',3360]]){
+    await cmd('HSET',u,'balance','8000','pending','');
     const result=await call('nft-case',{caseId,cost});
-    assert.equal(result.balance,5000-cost);
+    assert.equal(result.balance,8000-cost);
     assert.equal(result.prize.caseId,caseId);
     assert.match(result.prize.key,/^nft-/);
     assert.equal(result.prize.source,'nft-case');
@@ -348,11 +348,11 @@ for row in sys.stdin:
     assert.equal(JSON.parse(await cmd('HGET',u,'upgradeLog')).length,count-1);
     console.log('API upgrade confirmed',count);
   }
-  for(const [caseId,cost,key] of [['cup',59,'trophy'],['snake',173,'nft-lunar-snake'],['skull',386,'nft-electric-skull'],['locket',1513,'nft-heart-locket'],['pepe',4028,'nft-plush-pepe']]){
-    await cmd('HSET',u,'balance','5000','pending','');
+  for(const [caseId,cost,key] of [['cup',91,'trophy'],['snake',266,'nft-lunar-snake'],['skull',596,'nft-electric-skull'],['locket',2338,'nft-heart-locket'],['pepe',6225,'nft-plush-pepe']]){
+    await cmd('HSET',u,'balance','8000','pending','');
     await call('nft-case',{caseId,cost:cost-1},409);
     const result=await call('nft-case',{caseId,cost});
-    assert.equal(result.balance,5000-cost);
+    assert.equal(result.balance,8000-cost);
     assert.equal(result.prize.key,result.prize.nothing?'none':key);
     const held=await cmd('HGET',u,'pending');
     if(result.prize.nothing)assert.equal(held,null);

@@ -303,29 +303,29 @@ function pickDailyPrize() {
 }
 
 
-const binaryCases=[{"id":"cup","name":"Кубок","cover":"trophy","tint":"#c77c26","cost":59,"oneIn":2},
-{"id":"snake","name":"Lunar Snake","cover":"lunar-snake","tint":"#218e75","cost":173,"oneIn":4},
-{"id":"skull","name":"Electric Skull","cover":"electric-skull","tint":"#3462be","cost":386,"oneIn":10},
-{"id":"locket","name":"Heart Locket","cover":"heart-locket","tint":"#ba4273","cost":1513,"oneIn":100},
-{"id":"pepe","name":"Plush Pepe","cover":"plush-pepe","tint":"#539436","cost":4028,"oneIn":200}];
-const nftCases=[{"id":"glow","name":"Сияние","cover":"electric-skull","tint":"#5251ac","cost":970,"gifts":[["fresh-socks",35],["lunar-snake",30],["mood-pack",15],["evil-eye",12],["crystal-ball",6],["electric-skull",2]]},
-{"id":"dessert","name":"Десерт","cover":"whip-cupcake","tint":"#b94e81","cost":742,"gifts":[["whip-cupcake",40],["ice-cream",30],["lol-pop",20],["mousse-cake",7],["bunny-muffin",3]]},
-{"id":"orbit","name":"Орбита","cover":"stellar-rocket","tint":"#216c9e","cost":1238,"gifts":[["stellar-rocket",40],["moon-pendant",30],["hanging-star",20],["crystal-ball",8],["ion-gem",2]]},
-{"id":"lux","name":"Люкс","cover":"diamond-ring","tint":"#ad742b","cost":2768,"gifts":[["top-hat",40],["valentine-box",30],["eternal-rose",15],["diamond-ring",10],["mini-oscar",5]]},
-{"id":"frost","name":"Мороз","cover":"snow-globe","tint":"#247ba8","cost":1034,"gifts":[["xmas-stocking",42],["winter-wreath",28],["snow-mittens",14],["snow-globe",9],["jingle-bells",5],["santa-hat",2]]},
-{"id":"magic","name":"Магия","cover":"magic-potion","tint":"#8746be","cost":1081,"gifts":[["hex-pot",30],["witch-hat",30],["spy-agaric",20],["flying-broom",15],["love-potion",3],["magic-potion",2]]},
-{"id":"knight","name":"Рыцарь","cover":"heroic-helmet","tint":"#996032","cost":2174,"gifts":[["victory-medal",30],["light-sword",30],["myth-mask",20],["neko-helmet",14],["ion-gem",5],["heroic-helmet",1]]},
-{"id":"cup-nft","name":"Кубок или NFT","cover":"victory-medal","tint":"#c98523","cost":328,"gifts":[["trophy",70],["lunar-snake",15],["victory-medal",8],["stellar-rocket",5],["crystal-ball",2]]},
-{"id":"beach","name":"Пляж","cover":"surge-board","tint":"#157fa7","cost":819,"gifts":[["pool-float",40],["ice-cream",25],["vice-cream",18],["surge-board",10],["holiday-drink",5],["sky-stilettos",2]]},
-{"id":"garden","name":"Сакура","cover":"sakura-flower","tint":"#ba578d","cost":907,"gifts":[["easter-egg",40],["pretty-posy",25],["spring-basket",18],["lush-bouquet",10],["sakura-flower",5],["eternal-rose",2]]},
-{"id":"party","name":"Вечеринка","cover":"record-player","tint":"#8248c9","cost":1035,"gifts":[["b-day-candle",40],["jester-hat",25],["party-sparkler",18],["bow-tie",10],["record-player",5],["mini-oscar",2]]},
-{"id":"fortune","name":"Фортуна","cover":"lucky-locket","tint":"#14996f","cost":1466,"gifts":[["money-pot",40],["clover-pin",25],["faith-amulet",18],["lucky-locket",10],["genie-lamp",5],["loot-bag",2]]},
-{"id":"heart","name":"Амур","cover":"cupid-charm","tint":"#bd365e","cost":1712,"gifts":[["cookie-heart",40],["love-candle",25],["valentine-box",18],["trapped-heart",10],["cupid-charm",5],["diamond-ring",2]]},
-{"id":"shadow","name":"Полночь","cover":"voodoo-doll","tint":"#604494","cost":1209,"gifts":[["hex-pot",40],["witch-hat",25],["mad-pumpkin",18],["skull-flower",10],["electric-skull",5],["voodoo-doll",2]]},
-{"id":"tech","name":"Импульс","cover":"tama-gadget","tint":"#3063d1","cost":1354,"gifts":[["tama-gadget",40],["input-key",25],["light-sword",18],["ionic-dryer",10],["neko-helmet",5],["ion-gem",2]]},
-{"id":"jewel","name":"Сокровища","cover":"gem-signet","tint":"#0e9287","cost":2810,"gifts":[["moon-pendant",40],["hanging-star",25],["signet-ring",18],["diamond-ring",10],["gem-signet",5],["nail-bracelet",2]]},
-{"id":"animals","name":"Сафари","cover":"rare-bird","tint":"#51893a","cost":2120,"gifts":[["pet-snake",40],["jolly-chimp",25],["jelly-bunny",18],["rare-bird",10],["kissed-frog",5],["scared-cat",2]]},
-{"id":"cosmos","name":"Галактика","cover":"astral-shard","tint":"#5145b7","cost":2810,"gifts":[["stellar-rocket",40],["moon-pendant",25],["hanging-star",18],["ion-gem",10],["astral-shard",5],["heroic-helmet",2]]}];
+const binaryCases=[{"id":"cup","name":"Кубок","cover":"trophy","tint":"#c77c26","cost":91,"oneIn":2},
+{"id":"snake","name":"Lunar Snake","cover":"lunar-snake","tint":"#218e75","cost":266,"oneIn":4},
+{"id":"skull","name":"Electric Skull","cover":"electric-skull","tint":"#3462be","cost":596,"oneIn":10},
+{"id":"locket","name":"Heart Locket","cover":"heart-locket","tint":"#ba4273","cost":2338,"oneIn":100},
+{"id":"pepe","name":"Plush Pepe","cover":"plush-pepe","tint":"#539436","cost":6225,"oneIn":200}];
+const nftCases=[{"id":"glow","name":"Сияние","cover":"electric-skull","tint":"#5251ac","cost":1499,"gifts":[["fresh-socks",35],["lunar-snake",30],["mood-pack",15],["evil-eye",12],["crystal-ball",6],["electric-skull",2]]},
+{"id":"dessert","name":"Десерт","cover":"whip-cupcake","tint":"#b94e81","cost":1146,"gifts":[["whip-cupcake",40],["ice-cream",30],["lol-pop",20],["mousse-cake",7],["bunny-muffin",3]]},
+{"id":"orbit","name":"Орбита","cover":"stellar-rocket","tint":"#216c9e","cost":1913,"gifts":[["stellar-rocket",40],["moon-pendant",30],["hanging-star",20],["crystal-ball",8],["ion-gem",2]]},
+{"id":"lux","name":"Люкс","cover":"diamond-ring","tint":"#ad742b","cost":4277,"gifts":[["top-hat",40],["valentine-box",30],["eternal-rose",15],["diamond-ring",10],["mini-oscar",5]]},
+{"id":"frost","name":"Мороз","cover":"snow-globe","tint":"#247ba8","cost":1598,"gifts":[["xmas-stocking",42],["winter-wreath",28],["snow-mittens",14],["snow-globe",9],["jingle-bells",5],["santa-hat",2]]},
+{"id":"magic","name":"Магия","cover":"magic-potion","tint":"#8746be","cost":1670,"gifts":[["hex-pot",30],["witch-hat",30],["spy-agaric",20],["flying-broom",15],["love-potion",3],["magic-potion",2]]},
+{"id":"knight","name":"Рыцарь","cover":"heroic-helmet","tint":"#996032","cost":3360,"gifts":[["victory-medal",30],["light-sword",30],["myth-mask",20],["neko-helmet",14],["ion-gem",5],["heroic-helmet",1]]},
+{"id":"cup-nft","name":"Кубок или NFT","cover":"victory-medal","tint":"#c98523","cost":507,"gifts":[["trophy",70],["lunar-snake",15],["victory-medal",8],["stellar-rocket",5],["crystal-ball",2]]},
+{"id":"beach","name":"Пляж","cover":"surge-board","tint":"#157fa7","cost":1265,"gifts":[["pool-float",40],["ice-cream",25],["vice-cream",18],["surge-board",10],["holiday-drink",5],["sky-stilettos",2]]},
+{"id":"garden","name":"Сакура","cover":"sakura-flower","tint":"#ba578d","cost":1402,"gifts":[["easter-egg",40],["pretty-posy",25],["spring-basket",18],["lush-bouquet",10],["sakura-flower",5],["eternal-rose",2]]},
+{"id":"party","name":"Вечеринка","cover":"record-player","tint":"#8248c9","cost":1599,"gifts":[["b-day-candle",40],["jester-hat",25],["party-sparkler",18],["bow-tie",10],["record-player",5],["mini-oscar",2]]},
+{"id":"fortune","name":"Фортуна","cover":"lucky-locket","tint":"#14996f","cost":2265,"gifts":[["money-pot",40],["clover-pin",25],["faith-amulet",18],["lucky-locket",10],["genie-lamp",5],["loot-bag",2]]},
+{"id":"heart","name":"Амур","cover":"cupid-charm","tint":"#bd365e","cost":2645,"gifts":[["cookie-heart",40],["love-candle",25],["valentine-box",18],["trapped-heart",10],["cupid-charm",5],["diamond-ring",2]]},
+{"id":"shadow","name":"Полночь","cover":"voodoo-doll","tint":"#604494","cost":1868,"gifts":[["hex-pot",40],["witch-hat",25],["mad-pumpkin",18],["skull-flower",10],["electric-skull",5],["voodoo-doll",2]]},
+{"id":"tech","name":"Импульс","cover":"tama-gadget","tint":"#3063d1","cost":2093,"gifts":[["tama-gadget",40],["input-key",25],["light-sword",18],["ionic-dryer",10],["neko-helmet",5],["ion-gem",2]]},
+{"id":"jewel","name":"Сокровища","cover":"gem-signet","tint":"#0e9287","cost":4342,"gifts":[["moon-pendant",40],["hanging-star",25],["signet-ring",18],["diamond-ring",10],["gem-signet",5],["nail-bracelet",2]]},
+{"id":"animals","name":"Сафари","cover":"rare-bird","tint":"#51893a","cost":3276,"gifts":[["pet-snake",40],["jolly-chimp",25],["jelly-bunny",18],["rare-bird",10],["kissed-frog",5],["scared-cat",2]]},
+{"id":"cosmos","name":"Галактика","cover":"astral-shard","tint":"#5145b7","cost":4343,"gifts":[["stellar-rocket",40],["moon-pendant",25],["hanging-star",18],["ion-gem",10],["astral-shard",5],["heroic-helmet",2]]}];
 function casePool(entry){
  if(entry.oneIn){
    const key=entry.id==='cup'?'trophy':'nft-'+entry.cover;
