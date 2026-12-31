@@ -486,9 +486,6 @@ body.game-focus .top{display:none}
 #nftVault p{font-size:14px;color:#ccdaef}
 #caseShelf button[data-new]{position:relative;border-color:var(--tint)}
 #caseShelf button[data-new]::after{content:"NEW";position:absolute;right:7px;top:7px;background:#10162ddd;color:#ffe9ac;padding:3px 6px;border:1px solid #ffedb64a;border-radius:10px;font:800 10px system-ui;letter-spacing:.7px}
-#caseShelf button.onePrize:last-child{grid-column:1/-1;grid-template-columns:40% 1fr;grid-template-rows:1fr 1fr;align-items:end;padding:10px 20px;background:radial-gradient(ellipse at 25% 40%,var(--tint),transparent 74%),#191b33}
-#caseShelf button.onePrize:last-child img{grid-row:1/4;align-self:center}
-#caseShelf button.onePrize:last-child span{align-self:start}
 </style><style>
 #casePointer{position:absolute;top:0;left:50%;z-index:4;width:18px;height:17px;margin-left:-9px;transform-origin:50% 0;clip-path:polygon(0 0,100% 0,50% 100%);background:linear-gradient(120deg,#fff,var(--marker))}
 #caseDetail #neonWindow:before{display:none}
@@ -532,15 +529,9 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 #wdDialog #wdSend{background:linear-gradient(110deg,#7842e6,#3063d9)}
 #wdDialog button:disabled{opacity:.55}
 </style><style>
-#caseShelf button:has(+.binaryTitle){grid-column:1/-1}
-#caseShelf .binaryTitle{grid-column:1/-1;padding:12px 2px 2px;margin:0;font-size:21px}
-#caseShelf .binaryTitle small{display:block;margin-top:5px;font:13px/1.45 system-ui;color:#c2cce3}
-#caseShelf .onePrize{border:1px solid var(--tint)}
-#caseShelf .onePrize img{height:clamp(76px,24vw,106px);object-fit:contain}
-#caseShelf .onePrize small{font:600 12px system-ui;color:#e0eaff}
-#caseShelf .onePrize:last-child{grid-column:1/-1;grid-template-rows:auto auto auto}
-#caseShelf .onePrize:last-child img{grid-row:1/4}
-#caseShelf .onePrize:last-child span{align-self:center}
+.caseFunds{display:flex;justify-content:space-between;align-items:center;background:#12223d;border:1px solid #ffffff20;padding:12px 16px;border-radius:16px;margin-bottom:12px;font-weight:700}
+#caseBalance{color:#ffda86}
+#binaryPick{width:100%;padding:12px;border-radius:14px;color:white;background:#101d35;border:1px solid #ffffff44;font:600 15px system-ui}
 #nftVault.binary .caseHead h2{font-size:18px}
 #nftVault.binary p{line-height:1.5}
 #nftVault.binary>img{border-radius:20px;padding:7px;background:linear-gradient(145deg,#ffffff2a,#040c2540);border:1px solid #ffffff42;box-shadow:0 6px 20px #070b254a}
@@ -569,10 +560,12 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
   <div class="gameFocusBar" id="gameFocusBar"><button class="gameFocusBack" id="gameBack">‹ Назад</button><div class="gameFocusTitle" id="gameFocusTitle">Игра</div></div>
 <div id="caseRoom">
 <button id="openCases" hidden></button>
+<div class="caseFunds">Баланс <output id="caseBalance"></output></div>
 <div id="caseShelf"></div>
 <div id="caseDetail" hidden>
   <section class="case" id="nftVault">
     <div class="caseHead"><h2>NFT • СИЯНИЕ</h2><div class="pill">649 ⭐</div></div>
+    <select id="binaryPick" aria-label="Выберите приз" hidden></select>
     <p>В каждом кейсе один NFT. Продайте NFT за Stars или сохраните в инвентарь для апгрейда или вывода.</p>
     <button class="primary" id="nftSpin" disabled>ОТКРЫТЬ · 649 ⭐</button>
   </section>
@@ -847,6 +840,7 @@ function updateDailyUI(){const b=$('dailySpin'),t=$('dailyTimer');if(!b||!t)retu
 function updateShareTaskUI(){const b=$('shareTaskButton'),t=$('shareTaskTimer');if(!b||!t)return;const left=Number(shareNextAt||0)-Date.now();const available=left<=0;b.disabled=!available||shareBusy||!initData;b.textContent=available?(shareBusy?'ОТКРЫВАЕМ…':'ПОДЕЛИТЬСЯ · +2 ⭐'):'ДОСТУПНО ЧЕРЕЗ '+formatCountdown(left);t.textContent=available?'Можно получить +2 ⭐ сейчас':'Следующая награда через '+formatCountdown(left)}
 function renderTasks(){const defs={channel:{btn:'taskCheckChannel'},chat:{btn:'taskCheckChat'}};for(const [id,d] of Object.entries(defs)){const b=$(d.btn);if(!b)continue;const claimed=Boolean(tasks&&tasks[id]);b.classList.toggle('claimed',claimed);b.disabled=claimed||taskChecking===id;b.textContent=claimed?'ПОЛУЧЕНО ✅':(taskChecking===id?'ПРОВЕРЯЕМ…':'ПРОВЕРИТЬ +4 ⭐')}}
 function update(){
+  $('caseBalance').textContent=balance+' ⭐';$('binaryPick').disabled=busy||premiumBusy||!!pending;
   $('balance').textContent=balance+' ⭐';$('pbalance').textContent=balance+' ⭐';$('pgifts').textContent=inventory.length;$('pcases').textContent=opened;$('psold').textContent=sold;
   const ownerFromTelegram=Number(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.id)===OWNER_TELEGRAM_ID;
   if(ownerFromTelegram)isAdmin=true;
@@ -1769,22 +1763,9 @@ const standardHint=$('nftVault').querySelector('p').textContent;
 function prizeCover(entry){
  return entry.id==='cup'?nftMarkup({key:'trophy',emoji:'🏆'}):nftMarkup({slug:entry.cover});
 }
-async function revealBinary(prize){
- const cover=$('nftVault').querySelector('img');
- const motion=cover?.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
- lionSound.fx('open');
- if(motion){
-   const flip=cover.animate([{transform:'perspective(550px) rotateY(0deg)'},{transform:'perspective(550px) rotateY(630deg) scale(.84)',filter:'brightness(1.7)'}],{duration:950,easing:'ease-in'});
-   await flip.finished.catch(()=>{});
-   cover.style.opacity=prize.nothing?'.25':'1';
-   try{
-     await cover.animate([{transform:'perspective(550px) rotateY(-90deg) scale(.84)'},{transform:'perspective(550px) rotateY(0deg)'}],{duration:360,easing:'ease-out'}).finished.catch(()=>{});
-     if(!prize.nothing)caseBurst(cover);
-     lionSound.neonDrop(prize.nothing);
-     await new Promise(resolve=>setTimeout(resolve,350));
-   }finally{cover.style.opacity=''}
- }else lionSound.neonDrop(prize.nothing);
-}
+const picker=$('binaryPick');
+binaryCases.forEach(c=>picker.add(new Option(c.name+' · '+c.cost+' ⭐',c.id)));
+picker.onchange=()=>selectCase(caseList.length-1,binaryCases.find(c=>c.id===picker.value));
 function configureVault(entry){
  activeCase=entry;
  nftReel=entry.oneIn?[
@@ -1793,6 +1774,11 @@ function configureVault(entry){
  ]:entry.gifts.map(([slug,chance])=>({
    slug,key:'nft-'+slug,name:marketData.find(g=>g.slug===slug).name,emoji:'💎',withdrawOnly:true,chance
  }));
+ picker.hidden=!entry.oneIn;
+ if(entry.oneIn){
+   picker.value=entry.id;
+   nftReel=nftReel.map((item,i)=>({...item,chance:i?100-100/entry.oneIn:100/entry.oneIn}))
+ }
  const vault=$('nftVault');
  vault.classList.toggle('binary',!!entry.oneIn);
  vault.querySelector('h2').textContent=entry.oneIn?entry.name:'NFT • '+entry.name.toUpperCase();
@@ -1812,7 +1798,7 @@ $('nftSpin').onclick=async()=>{
  try{
    const data=await api('nft-case','POST',{caseId:activeCase.id,cost:activeCase.cost});
    balance=Number(data.balance);pending=data.prize.nothing?null:giftBy(data.prize);update();
-   try{if(activeCase.oneIn)await revealBinary(data.prize);else await neonReveal(pending,nftReel)}catch(e){console.warn(e)}
+   try{await neonReveal(pending||nftReel.find(g=>g.nothing),nftReel)}catch(e){console.warn(e)}
    showWin(data.prize);
    await refreshState();
  }catch(e){
@@ -1829,18 +1815,19 @@ const caseList=[
  ['Lion','loot-bag','spin',30,'#6544a2'],
  ['Ежедневный','toy-bear','dailySpin',0,'#22796e'],
  ...nftCases.map(c=>[c.name+' NFT',c.cover,'nftSpin',c.cost,c.tint,c]),
- ...binaryCases.map(c=>[c.name,c.cover,'nftSpin',c.cost,c.tint,c])
+ ['Всё или ничего','heart-locket','nftSpin',binaryCases[0].cost,'#a33265',binaryCases[0]]
 ];
 const detail=$('caseDetail'),shelf=$('caseShelf');
 detail.append($('premiumBox'));
-function selectCase(index){
+function selectCase(index,variant){
  if(busy||premiumBusy)return;
  shelf.hidden=index!=null;
  detail.hidden=!shelf.hidden;
  $('gameFocusTitle').textContent=index==null?'Кейсы':caseList[index][0];
  window.scrollTo(0,0);
  if(index==null)return;
- const [,slug,id,cost,tint,entry]=caseList[index];
+ const [,slug,id,cost,tint,initial]=caseList[index];
+ const entry=variant||initial;
  if(entry)configureVault(entry);
  for(const [, ,key] of caseList){
    $(key).closest('.case,article,.dailyCase,.premiumBox').hidden=key!==id;
@@ -1849,26 +1836,25 @@ function selectCase(index){
  const pool=id==='nftSpin'?nftReel:id==='oracleSpin'?oracleReel:cost===70?goldReel:G;
  const rewards=detail.querySelector('.rewards');
  rewards.hidden=!cost;
- $('neonWindow').hidden=!!entry?.oneIn;
+ $('neonWindow').hidden=false;
  $('rewardGrid').classList.toggle('binaryGrid',!!entry?.oneIn);
  rewards.querySelector('h3').textContent=entry?.oneIn?'ВОЗМОЖНЫЕ ИСХОДЫ':'ДОСТУПНЫЕ НАГРАДЫ';
  if(cost===30)buildRewards();
  else if(cost)$('rewardGrid').innerHTML=pool.map(g=>'<div class="reward">'+giftVisual(g)+'<div class="name">'+g.name+'</div></div>').join('');
  detail.append(rewards);
- if(cost&&!entry?.oneIn){
+ if(cost){
    $(id).before($('neonWindow'));
    detail.style.setProperty('--marker',tint);
    $('neonTrack').style.transform='translateX(-196px)';
-   neonTiles(cost===30?[G[4],G[1],G[7],G[5],G[6]]:pool);
+   neonTiles(entry?.oneIn?[pool[1],pool[1],pool[0],pool[1],pool[1]]:cost===30?[G[4],G[1],G[7],G[5],G[6]]:pool);
  }
 }
 caseList.forEach(([name,slug,id,cost,tint,entry],index)=>{
- if(entry===binaryCases[0])shelf.insertAdjacentHTML('beforeend','<h3 class="binaryTitle">Всё или ничего<small>Один приз или пустой результат. Стоимость открытия списывается в обоих случаях.</small></h3>');
  const button=document.createElement('button');
  if(entry?.oneIn){button.dataset.new='';button.className='onePrize'}
  button.style.setProperty('--order',index);
  button.style.setProperty('--tint',tint);
- button.innerHTML=(entry?.oneIn?prizeCover(entry):nftMarkup({slug}))+name+(entry?.oneIn?'<small>Шанс 1 из '+entry.oneIn+'</small>':'')+'<span>'+(cost?cost+' ⭐':'Бесплатно')+'</span>';
+ button.innerHTML=nftMarkup({slug})+name+'<span>'+(entry?.oneIn?'от ':'')+(cost?cost+' ⭐':'Бесплатно')+'</span>';
  button.onclick=()=>selectCase(index);
  shelf.append(button);
 });
