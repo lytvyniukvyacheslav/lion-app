@@ -503,6 +503,10 @@ body.game-focus .top{display:none}
 body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 @keyframes prizeIn{0%{transform:scale(.45) rotate(-12deg);opacity:0}70%{transform:scale(1.13)}100%{transform:scale(1)}}
 }
+</style><style>
+/* Preserve the old label's intrinsic width in the inventory grid. */
+.pinGift .upgradeLabel{display:inline-grid;justify-items:center;white-space:nowrap}
+.pinGift .upgradeLabel::before{content:"Поставить";visibility:hidden;height:0;line-height:0}
 </style></head>
 <body>
 <div class="app">
@@ -529,7 +533,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 <div id="caseDetail" hidden>
   <section class="case" id="nftVault">
     <div class="caseHead"><h2>NFT • СИЯНИЕ</h2><div class="pill">399 ⭐</div></div>
-    <p>Один из шести NFT в каждом кейсе. Сохраните подарок в инвентарь и запросите вывод. Продажи за Stars нет.</p>
+    <p>Один из шести NFT в каждом кейсе. Продайте NFT за Stars или сохраните в инвентарь для апгрейда или вывода.</p>
     <button class="primary" id="nftSpin" disabled>ОТКРЫТЬ · 399 ⭐</button>
   </section>
   <div class="case">
@@ -691,7 +695,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 <section id="gifts" class="page">
   <div class="box">
     <h2>МОИ ПОДАРКИ</h2>
-    <div class="showcase" id="giftShowcase"></div>
+
     <div id="inventory"></div><details class="upCard" id="uMarket"><summary>💎 Каталог NFT · 126 коллекций</summary>
 <p><small>Минимальные цены Telegram в ⭐ · Fawri Stars / <a href="https://starprice.me/gifts" style="color:#cfbaff">StarPrice</a>. <span id="marketStamp">Обновляем цены…</span> Цены отдельных экземпляров могут отличаться. Нажми на название для проверки.</small></p>
 <input type="search" id="uFind" aria-label="Поиск NFT" placeholder="Поиск, например Lol Pop">
@@ -771,7 +775,7 @@ const G=[
 {slot:6,key:'trophy',name:'Кубок',price:100,chance:5,emoji:'🏆'},
 {slot:7,key:'torch',name:'Факел',price:385,chance:1,emoji:'🔥'}
 ],CASE=30;
-let balance=0,inventory=[],withdrawals=[],opened=0,sold=0,busy=false,pending=null,rocket=null,rocketTimer=null,mines=null,minesBet=10,premiumBusy=false,betHistory=[],dailyNextAt=0,shareNextAt=0,shareBusy=false,tasks={channel:false,chat:false},taskChecking='',isAdmin=false,showcaseKey=localStorage.getItem('lionShowcaseKey')||'';
+let balance=0,inventory=[],withdrawals=[],opened=0,sold=0,busy=false,pending=null,rocket=null,rocketTimer=null,mines=null,minesBet=10,premiumBusy=false,betHistory=[],dailyNextAt=0,shareNextAt=0,shareBusy=false,tasks={channel:false,chat:false},taskChecking='',isAdmin=false;
 const $=id=>document.getElementById(id),spin=$('spin');
 const tg=window.Telegram&&Telegram.WebApp;const initData=tg&&tg.initData||'';const OWNER_TELEGRAM_ID=1962010342;
 
@@ -819,25 +823,18 @@ function update(){
 function targetCost(stars){return Math.ceil(stars*11/10)}
 function stakeGift(g){
  const price=resale(g);
- if(!g.id||!price||g.key===showcaseKey)return null;
+ if(!g.id||!price)return null;
  return g.withdrawOnly?{...g,slug:g.key.slice(4),price}:g
 }
 function resale(g){
  if(!g.withdrawOnly)return Number(g.price)||0;
- if(g.source!=='upgrade'||!g.key?.startsWith('nft-'))return 0;
+ if(!['upgrade','nft-case'].includes(g.source)||!g.key?.startsWith('nft-'))return 0;
  const p=marketData.find(item=>'nft-'+item.slug===g.key);
  return p?.at&&Date.now()-p.at<=86400000?p.stars:0
 }
-function renderShowcase(){
-  const box=$('giftShowcase');if(!box)return;
-  const selected=inventory.find(x=>giftBy(x).key===showcaseKey);
-  if(!selected){if(showcaseKey){showcaseKey='';localStorage.removeItem('lionShowcaseKey')}box.innerHTML='<div class="showcaseIcon">🎁</div><div class="showcaseInfo"><small>Выбранный подарок</small><div class="showcaseEmpty">Пока ничего не выбрано. Нажми «Поставить» на подарке ниже.</div></div>';return}
-  const g=giftBy(selected);box.innerHTML=`<div class="showcaseIcon">${nftMarkup(g)}</div><div class="showcaseInfo"><small>Мой подарок</small>${badge(g)}<b>${g.name}</b><div class="price">${resale(g)?resale(g)+' ⭐':'Особый приз'}</div></div><button class="showcaseClear" data-clear-showcase>Убрать</button>`
-}
 function renderInv(){
-  renderShowcase();
   if(!inventory.length){$('inventory').innerHTML='<div class="empty">Пока подарков нет</div>'}else{
-    $('inventory').innerHTML='<div class="inventory">'+inventory.map(x=>{const g=giftBy(x),pinned=g.key===showcaseKey;return `<div class="inv ${pinned?'pinned':''}"><div class="invIcon"${g.key==='none'?' style="font-size:22px;font-weight:1000"':''}>${nftMarkup(g)}</div><div class="invInfo"><b>${g.name}</b>${badge(g)}<div class="price">${g.withdrawOnly?(resale(g)?resale(g)+' ⭐ · NFT':g.key==='premium-nft'?'Вывод вручную':'Ожидаем цену'):g.price+' ⭐'}</div></div><div class="invActions"><button class="pinGift ${pinned?'active':''}" data-showcase="${g.key}">${pinned?'Поставлен ✓':'Поставить'}</button>${!resale(g)?'':`<button class="sell" data-sell="${g.id}" ${pinned?'disabled title="Сначала уберите подарок с витрины"':''}>Продать +${resale(g)} ⭐</button>`}<button class="withdraw" data-withdraw="${g.id}">Вывести 🎁</button></div></div>`}).join('')+'</div>'
+    $('inventory').innerHTML='<div class="inventory">'+inventory.map(x=>{const g=giftBy(x);return `<div class="inv"><div class="invIcon"${g.key==='none'?' style="font-size:22px;font-weight:1000"':''}>${nftMarkup(g)}</div><div class="invInfo"><b>${g.name}</b>${badge(g)}<div class="price">${g.withdrawOnly?(resale(g)?resale(g)+' ⭐ · NFT':g.key==='premium-nft'?'Вывод вручную':'Ожидаем цену'):g.price+' ⭐'}</div></div><div class="invActions"><button class="pinGift" aria-label="В апгрейд" data-upgrade="${g.id}" ${!resale(g)?'disabled':''}><span class="upgradeLabel">В апгрейд</span></button>${!resale(g)?'':`<button class="sell" data-sell="${g.id}" >Продать +${resale(g)} ⭐</button>`}<button class="withdraw" data-withdraw="${g.id}">Вывести 🎁</button></div></div>`}).join('')+'</div>'
   }
   if(!withdrawals.length){$('withdrawals').innerHTML=''}else{$('withdrawals').innerHTML='<div class="withdrawList"><h3 style="margin:8px 0 0">ЗАЯВКИ НА ВЫВОД</h3>'+withdrawals.slice(0,10).map(w=>{const g=giftBy(w.gift||{});const txt=w.status==='done'?'Отправлено ✅':w.status==='rejected'?'Отклонено ❌':'Ожидает вывода ⏳';return `<div class="withdrawRow"><div><b>${nftMarkup(g)} ${g.name}</b><div class="price">#${w.id}</div></div><div class="status ${w.status}">${txt}</div></div>`}).join('')+'</div>'}}
 function fmtWhen(ts){if(!ts)return '';const d=new Date(Number(ts));const pad=n=>String(n).padStart(2,'0');return `${pad(d.getDate())}.${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`}
@@ -856,7 +853,16 @@ function applyState(s){
  if(!log.children.length)log.textContent='Пока нет попыток';
 balance=Number(s.balance||0);opened=Number(s.opened||0);sold=Number(s.sold||0);inventory=(s.inventory||[]).map(giftBy);withdrawals=s.withdrawals||[];betHistory=Array.isArray(s.betHistory)?s.betHistory:[];dailyNextAt=Number(s.dailyNextAt||0);shareNextAt=Number(s.shareNextAt||0);tasks=s.tasks&&typeof s.tasks==='object'?s.tasks:{channel:false,chat:false};isAdmin=Boolean(s.isAdmin)||Number(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.id)===OWNER_TELEGRAM_ID;pending=giftBy(s.pending);mines=s.mines||null;update();if($('games').classList.contains('focus-upgrade'))upgrader.stateChanged()}
 async function refreshState(){try{const s=await api('state');applyState(s);if(pending&&!$('win').classList.contains('show'))showWin(pending)}catch(e){console.error(e);update()}}
-function showWin(w){w=giftBy(w);const instant=Boolean(w.creditOnly);pending=instant||w.nothing?null:w;renderGiftArt($('wemoji'),w);$('wemoji').style.fontSize=w.key==='none'?'42px':'94px';$('wname').textContent=instant?'Начислено на баланс':(w.nothing?'Ничего не выпало':w.name+(giftRank(w)?' · '+giftRank(w)[0]:''));$('wprice').textContent=w.source==='nft-case'?'NFT · только вывод':instant?'+'+Number(w.dailyStars||w.price||0)+' ⭐':(w.price?w.price+' ⭐':'0 ⭐');$('winActions').style.display=(w.nothing||instant)?'none':'grid';$('sellNow').style.display=w.withdrawOnly?'none':'';$('keep').style.gridColumn=w.withdrawOnly?'1/-1':'';$('nothingClose').style.display=(w.nothing||instant)?'block':'none';$('win').classList.add('show')}
+function caseSale(g){
+ if(g?.source!=='nft-case')return;
+ const value=resale(g);
+ $('wprice').textContent=value?value+' ⭐':'Ожидаем цену NFT';
+ $('sellNow').textContent=value?'Продать +'+value+' ⭐':'Продать';
+ $('sellNow').style.display=value?'':'none';
+ $('keep').style.gridColumn=value?'':'1/-1';
+}
+function showWin(w){
+ $('sellNow').textContent='Продать';w=giftBy(w);const instant=Boolean(w.creditOnly);pending=instant||w.nothing?null:w;renderGiftArt($('wemoji'),w);$('wemoji').style.fontSize=w.key==='none'?'42px':'94px';$('wname').textContent=instant?'Начислено на баланс':(w.nothing?'Ничего не выпало':w.name+(giftRank(w)?' · '+giftRank(w)[0]:''));$('wprice').textContent=instant?'+'+Number(w.dailyStars||w.price||0)+' ⭐':(w.price?w.price+' ⭐':'0 ⭐');$('winActions').style.display=(w.nothing||instant)?'none':'grid';$('sellNow').style.display=w.withdrawOnly?'none':'';$('keep').style.gridColumn=w.withdrawOnly?'1/-1':'';$('nothingClose').style.display=(w.nothing||instant)?'block':'none';caseSale(w);$('win').classList.add('show')}
 function chest(id,tone){
  const el=$(id);
  el.innerHTML=`<svg viewBox="0 0 240 214" aria-hidden="true">
@@ -1096,8 +1102,28 @@ if($('refundStarsBtn'))$('refundStarsBtn').onclick=async()=>{
 document.querySelectorAll('[data-task-open]').forEach(b=>b.onclick=()=>{const id=b.dataset.taskOpen;const url=id==='channel'?'https://t.me/Liongiftsnews':'https://t.me/Liongiftchat';if(tg&&typeof tg.openTelegramLink==='function')tg.openTelegramLink(url);else window.open(url,'_blank')});
 document.querySelectorAll('[data-task-check]').forEach(b=>b.onclick=async()=>{const id=b.dataset.taskCheck;if(tasks&&tasks[id])return;taskChecking=id;renderTasks();try{const data=await api('check-task','POST',{task:id});applyState(data);alert(data.taskAlready?'Награда уже получена ✅':`Начислено +${Number(data.reward||4)} ⭐ ✅`)}catch(e){if(e.message==='NOT_SUBSCRIBED')alert(id==='channel'?'Сначала подпишитесь на канал @Liongiftsnews':'Сначала вступите в чат @Liongiftchat');else if(e.message==='TASK_CHECK_FAILED')alert('Не удалось проверить подписку. Попробуйте ещё раз.');else alert('Ошибка: '+e.message)}finally{taskChecking='';renderTasks()}});
 $('shareTaskButton').onclick=async()=>{if(shareBusy||Date.now()<shareNextAt)return;shareBusy=true;updateShareTaskUI();try{if(!tg||typeof tg.shareMessage!=='function')throw new Error('SHARE_UNSUPPORTED');const prep=await api('prepare-share-task','POST',{});if(!prep.preparedMessageId)throw new Error('SHARE_PREPARE_FAILED');const sent=await new Promise((resolve,reject)=>{try{tg.shareMessage(prep.preparedMessageId,ok=>resolve(Boolean(ok)))}catch(err){reject(err)}});if(!sent){return}const d=await api('claim-share-task','POST',{});applyState(d);if(d.rewarded)alert(`Поделились ✅ +${Number(d.reward||2)} ⭐ начислено`)}catch(e){if(e.message==='SHARE_COOLDOWN'&&e.data?.nextAt){shareNextAt=Number(e.data.nextAt);updateShareTaskUI()}else if(e.message==='SHARE_UNSUPPORTED')alert('Нужно обновить Telegram: эта версия не поддерживает новое окно «Поделиться».');else if(e.message==='SHARE_PREPARE_FAILED')alert('Не удалось подготовить сообщение для отправки. Попробуйте ещё раз.');else alert('Ошибка: '+e.message)}finally{shareBusy=false;updateShareTaskUI()}};
-$('keep').onclick=async()=>{try{applyState(await api('keep','POST',{}));$('win').classList.remove('show');pending=null}catch(e){alert('Ошибка: '+e.message)}};$('sellNow').onclick=async()=>{try{applyState(await api('sell-pending','POST',{}));$('win').classList.remove('show');pending=null}catch(e){alert('Ошибка: '+e.message)}};
-$('inventory').onclick=async e=>{const p=e.target.closest('[data-showcase]'),s=e.target.closest('[data-sell]'),w=e.target.closest('[data-withdraw]');if(p){showcaseKey=String(p.dataset.showcase||'');localStorage.setItem('lionShowcaseKey',showcaseKey);renderInv();return}if(s){
+$('keep').onclick=async()=>{try{applyState(await api('keep','POST',{}));$('win').classList.remove('show');pending=null}catch(e){alert('Ошибка: '+e.message)}};$('sellNow').onclick=async()=>{
+ const g=pending;
+ if(!g)return;
+ const expected=resale(g);
+ if(g.withdrawOnly&&(!expected||!confirm('Продать '+g.name+' за '+expected+' ⭐ на баланс Lion? После продажи вывести подарок нельзя.')))return;
+ $('sellNow').disabled=$('keep').disabled=true;
+ try{
+   applyState(await api('sell-pending','POST',{id:g.id,expected}));
+   $('win').classList.remove('show');
+ }catch(e){
+   if(e.message==='PRICE_CHANGED'){prices();alert('Цена изменилась. Продажа отменена.')}
+   else alert('Ошибка: '+e.message);
+   await refreshState();
+   if(pending)showWin(pending);else $('win').classList.remove('show');
+ }finally{$('sellNow').disabled=$('keep').disabled=false}
+};
+$('inventory').onclick=async e=>{const p=e.target.closest('[data-upgrade]'),s=e.target.closest('[data-sell]'),w=e.target.closest('[data-withdraw]');if(p){
+ const item=inventory.find(g=>g.id===p.dataset.upgrade);
+ if(!item||!stakeGift(item)){await prices();return}
+ upgrader.openGift(item.id);
+ return
+}if(s){
  const g=inventory.find(item=>item.id===s.dataset.sell);
  if(!g)return;
  const expected=resale(g);
@@ -1111,7 +1137,6 @@ $('inventory').onclick=async e=>{const p=e.target.closest('[data-showcase]'),s=e
   else alert('Проверьте баланс и инвентарь перед повтором.')
  }
 }if(w){if(!confirm('Отправить заявку на вывод этого подарка?'))return;w.disabled=true;try{applyState(await api('withdraw-gift','POST',{id:w.dataset.withdraw}));alert('Заявка отправлена ✅')}catch(err){w.disabled=false;alert('Ошибка вывода: '+err.message)}}};
-$('giftShowcase').onclick=e=>{if(e.target.closest('[data-clear-showcase]')){showcaseKey='';localStorage.removeItem('lionShowcaseKey');renderInv()}};
 
 function renderRocketRecent(){
   const box=$('rocketRecent');if(!box)return;
@@ -1670,7 +1695,7 @@ async function prices(){
    if(p){item.stars=p.price;item.at=p.at;item.via=p.via}
   }
   $('marketStamp').textContent=data.checked?'Проверено '+stamp(data.checked)+' · '+data.count+'/126. Дата цены указана у каждого подарка.':'Обновляем цены…';
-  drawMarket();upgrader.refresh();if(inventory.some(g=>g.withdrawOnly)){renderInv();showStats()}
+  drawMarket();upgrader.refresh();caseSale(pending);if(inventory.some(g=>g.withdrawOnly)){renderInv();showStats()}
  }catch{$('marketStamp').textContent='Нет связи с источником. Последние сохранённые цены.'}
  finally{fetchingMarket=false}
 }
@@ -1761,7 +1786,7 @@ const upgrader=(()=>{
    });
    if(!box.children.length){
     const empty=document.createElement('div');empty.className='uEmpty';
-    empty.textContent=own.length?'Ничего не найдено':'Нет доступных подарков. Если подарок на витрине, сначала снимите его.';
+    empty.textContent=own.length?'Ничего не найдено':'Нет доступных подарков.';
     box.append(empty)
    }
    return
@@ -1834,7 +1859,7 @@ const upgrader=(()=>{
   $('uChance').classList.toggle('compact',$('uChance').textContent.length>5);
   $('uResult').textContent=waiting(b)?b.name+' · Нет подтверждённой цены':pct?a.emoji+' → '+b.emoji+' '+b.name:'Нет подходящих подарков';
   $('uBalance').textContent='Баланс '+balance+' ⭐';
-  $('uRisk').textContent=waiting(b)?'Для ставки нужны свежая цена и вход через Telegram.':a&&!b?'Нет доступных целей дороже ставки. Проверьте цены в каталоге.':!a?(cash()?'Введите целую сумму от 1 до 10 000 ⭐':'Выберите подарок вне витрины или ставку с баланса.'):
+  $('uRisk').textContent=waiting(b)?'Для ставки нужны свежая цена и вход через Telegram.':a&&!b?'Нет доступных целей дороже ставки. Проверьте цены в каталоге.':!a?(cash()?'Введите целую сумму от 1 до 10 000 ⭐':'Выберите подарок из инвентаря или ставку с баланса.'):
     (cash()?'Ставка списывается при любом результате.':'При успехе подарок заменится, при неудаче сгорит.')+(b?.withdrawOnly?' NFT · рынок '+b.stars+' ⭐ · цель с надбавкой 10% '+b.price+' ⭐ · '+(b.via||'StarPrice')+' · '+stamp(b.at||Date.parse('2026-12-30T04:40:25.819Z')):'');
   go.disabled=working||(!pct&&(cash()||!!a))||(cash()&&a&&a.price>balance);
   go.textContent=waiting(b)?'Ставка недоступна':cash()&&a?(a.price>balance?'Недостаточно звёзд':'Поставить '+a.price+' ⭐'):a?'Улучшить · '+a.price+' ⭐':'Выберите подарок';
@@ -1923,7 +1948,19 @@ const upgrader=(()=>{
 
  $('uOpen').onclick=()=>{enterGameFocus('upgrade','Апгрейд');if(!inventory.some(stakeGift)&&!working)mode.value='balance';restart();prices()};
  restart();
- return {stateChanged(){
+ return {openGift(id){
+   if(working)return;
+   const gift=inventory.find(g=>g.id===id);
+   if(!gift||!stakeGift(gift))return;
+   document.querySelectorAll('.page.active').forEach(page=>page.classList.remove('active'));
+   $('games').classList.add('active');
+   enterGameFocus('upgrade','Апгрейд');
+   mode.value='real';
+   restart();
+   from.value=id;
+   targets();
+   prices();
+ },stateChanged(){
   if(working)return;
   reset()
  },refresh(){

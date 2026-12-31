@@ -1503,17 +1503,31 @@ async function handleAction(request, action) {
   }
 
   if (action === 'sell-pending') {
+    const body=await readObject(request);
+    const expected=Number.isSafeInteger(body.expected)?body.expected:0;
     const script = ledger + `
       local pending = redis.call('HGET', KEYS[1], 'pending')
       if not pending or pending == '' then return -1 end
       local prize = cjson.decode(pending)
-      if prize.withdrawOnly then return -2 end
+      if ARGV[1]~='' and prize.id~=ARGV[1] then return -3 end
+      if prize.withdrawOnly then
+        if prize.source~='nft-case' or string.sub(prize.key or '',1,4)~='nft-' then return -2 end
+        if ARGV[1]~=prize.id then return -3 end
+        local raw=redis.call('GET',KEYS[2])
+        if not raw then return -4 end
+        local q=cjson.decode(raw).prices[prize.key]
+        if not q or not q.at or tonumber(ARGV[#ARGV])-q.at>86400000 or not q.price
+           or q.price<=0 or q.price~=tonumber(ARGV[2]) then return -4 end
+        prize.price=q.price
+      end
       change(KEYS[1], tonumber(prize.price), 'sale')
       redis.call('HINCRBY', KEYS[1], 'sold', 1)
       redis.call('HDEL', KEYS[1], 'pending')
       return tonumber(prize.price)
     `;
-    const sale=await redis(['EVAL', script, 1, userKey(userId)]);
+    const sale=await redis(['EVAL', script, 2, userKey(userId), marketKey, String(body.id||''),expected]);
+    if(Number(sale)===-3)return reply({error:'ITEM_CHANGED'},409);
+    if(Number(sale)===-4)return reply({error:'PRICE_CHANGED'},409);
     if(Number(sale)===-2)return reply({error:'KEEP_FIRST'},409);
     return reply(await getState(userId));
   }
@@ -1549,7 +1563,7 @@ async function handleAction(request, action) {
       end
       local amount=tonumber(found.price)
       if found.withdrawOnly then
-        if found.source~='upgrade' or string.sub(found.key or '',1,4)~='nft-' then return -3 end
+        if (found.source~='upgrade' and found.source~='nft-case') or string.sub(found.key or '',1,4)~='nft-' then return -3 end
         local market=redis.call('GET',KEYS[2])
         if not market then return -4 end
         local quote=cjson.decode(market).prices[found.key]

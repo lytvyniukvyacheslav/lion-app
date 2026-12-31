@@ -249,4 +249,28 @@ for row in sys.stdin:
   const oracle=await call('oracle-case');
   assert.equal(oracle.balance,531);
   assert.equal(oracle.prize.source,'oracle-case');
+
+  await cmd('FLUSHDB'); // Isolate this scenario in the in-memory test database.
+  const caseGift={...draw.prize,id:'aabbccdd00112233'};
+  const quoteCase=async at=>cmd('SET',marketKey,JSON.stringify({prices:{
+    [caseGift.key]:{price:373,at},'nft-plush-pepe':{price:1000,at:Date.now()}
+  }}));
+  const offer={id:caseGift.id,expected:373};
+  await cmd('HSET',u,'pending',JSON.stringify(caseGift),'balance','0','inventory','[]');
+  await quoteCase(Date.now()-90000000);
+  await call('sell-pending',offer,409);
+  await quoteCase(Date.now());
+  await call('sell-pending',{...offer,expected:374},409);
+  await call('sell-pending',{...offer,id:draw.prize.id},409);
+  assert.equal((await call('sell-pending',offer)).balance,373);
+  assert.equal((await call('sell-pending',offer)).balance,373);
+  const secondCase={...caseGift,id:'bbccdd0011223344'};
+  await cmd('HSET',u,'inventory',JSON.stringify([caseGift,secondCase]));
+  await call('sell-inventory',{...offer,expected:374},409);
+  const soldCase=await call('sell-inventory',offer);
+  assert.equal(soldCase.balance,746);
+  assert.equal(soldCase.inventory[0].id,secondCase.id);
+  await call('sell-inventory',offer,404);
+  assert.equal((await upgrade(force(0),u,{...nftWager,id:secondCase.id})).won,true);
+  assert.equal(await upgrade(force(0),u,{...nftWager,id:secondCase.id}),'MISSING');
 });
