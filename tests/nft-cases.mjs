@@ -17,3 +17,20 @@ test('NFT cases use identical prices, weights and gifts on the server and in the
     }
   }
 });
+
+test('all or nothing cases have one prize and one empty outcome',async()=>{
+  const api=readFileSync(new URL('../api/index.js',import.meta.url),'utf8');
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const parse=text=>JSON.parse(text.match(/const binaryCases=(\[[^]*?\]);/)[1]);
+  assert.deepEqual(parse(api),parse(html));
+  const {runInNewContext}=await import('node:vm');
+  const pool=runInNewContext('('+api.match(/function casePool[^]*?\n}/)[0]+')',{catalog});
+  assert.equal(parse(api).length,5);
+  for(const c of parse(api)){
+    const [item,empty]=pool(c);
+    assert.equal(item.chance,100/c.oneIn);
+    assert.equal(Boolean(item.withdrawOnly),c.id!=='cup');
+    assert.equal(empty.nothing,true);
+    assert.equal(item.chance+empty.chance,100);
+  }
+});

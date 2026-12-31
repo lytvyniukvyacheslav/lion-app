@@ -338,6 +338,16 @@ for row in sys.stdin:
     assert.equal(JSON.parse(await cmd('HGET',u,'upgradeLog')).length,count-1);
     console.log('API upgrade confirmed',count);
   }
+  for(const [caseId,cost,key] of [['cup',59,'trophy'],['snake',149,'nft-lunar-snake'],['skull',269,'nft-electric-skull'],['locket',999,'nft-heart-locket'],['pepe',2599,'nft-plush-pepe']]){
+    await cmd('HSET',u,'balance','3000','pending','');
+    await call('nft-case',{caseId,cost:cost-1},409);
+    const result=await call('nft-case',{caseId,cost});
+    assert.equal(result.balance,3000-cost);
+    assert.equal(result.prize.key,result.prize.nothing?'none':key);
+    const held=await cmd('HGET',u,'pending');
+    if(result.prize.nothing)assert.equal(held,null);
+    else assert.equal(JSON.parse(held).id,result.prize.id);
+  }
   { // Simulate Telegram refusing the admin notification, using only the fake DB.
   await cmd('FLUSHDB');
   await cmd('HSET',u,'inventory',JSON.stringify([caseGift]));

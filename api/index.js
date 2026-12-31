@@ -303,6 +303,11 @@ function pickDailyPrize() {
 }
 
 
+const binaryCases=[{"id":"cup","name":"Кубок","cover":"trophy","tint":"#c77c26","cost":59,"oneIn":2},
+{"id":"snake","name":"Lunar Snake","cover":"lunar-snake","tint":"#218e75","cost":149,"oneIn":4},
+{"id":"skull","name":"Electric Skull","cover":"electric-skull","tint":"#3462be","cost":269,"oneIn":10},
+{"id":"locket","name":"Heart Locket","cover":"heart-locket","tint":"#ba4273","cost":999,"oneIn":100},
+{"id":"pepe","name":"Plush Pepe","cover":"plush-pepe","tint":"#539436","cost":2599,"oneIn":200}];
 const nftCases=[{"id":"glow","name":"Сияние","cover":"electric-skull","tint":"#5251ac","cost":649,"gifts":[["fresh-socks",35],["lunar-snake",30],["mood-pack",15],["evil-eye",12],["crystal-ball",6],["electric-skull",2]]},
 {"id":"dessert","name":"Десерт","cover":"whip-cupcake","tint":"#b94e81","cost":449,"gifts":[["whip-cupcake",40],["ice-cream",30],["lol-pop",20],["mousse-cake",7],["bunny-muffin",3]]},
 {"id":"orbit","name":"Орбита","cover":"stellar-rocket","tint":"#216c9e","cost":849,"gifts":[["stellar-rocket",40],["moon-pendant",30],["hanging-star",20],["crystal-ball",8],["ion-gem",2]]},
@@ -311,6 +316,13 @@ const nftCases=[{"id":"glow","name":"Сияние","cover":"electric-skull","tin
 {"id":"magic","name":"Магия","cover":"magic-potion","tint":"#8746be","cost":749,"gifts":[["hex-pot",30],["witch-hat",30],["spy-agaric",20],["flying-broom",15],["love-potion",3],["magic-potion",2]]},
 {"id":"knight","name":"Рыцарь","cover":"heroic-helmet","tint":"#996032","cost":1499,"gifts":[["victory-medal",30],["light-sword",30],["myth-mask",20],["neko-helmet",14],["ion-gem",5],["heroic-helmet",1]]}];
 function casePool(entry){
+ if(entry.oneIn){
+   const key=entry.id==='cup'?'trophy':'nft-'+entry.cover;
+   const gift=catalog.find(g=>g.key===key);
+   if(!gift)throw Error('Unknown case prize');
+   const chance=100/entry.oneIn;
+   return [{...gift,slot:0,chance},{key:'none',name:'Ничего',slot:1,price:0,emoji:'—',nothing:true,chance:100-chance}];
+ }
  return entry.gifts.map(([slug,chance],slot)=>{
    const gift=catalog.find(g=>g.key==='nft-'+slug && g.withdrawOnly);
    if(!gift)throw Error('Unknown case gift '+slug);
@@ -1613,12 +1625,12 @@ async function handleAction(request, action) {
     if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
     const nft=action==='nft-case';
     const order=nft?await readObject(request):null;
-    const entry=nft?nftCases.find(c=>c.id===order.caseId):null;
+    const entry=nft?[...nftCases,...binaryCases].find(c=>c.id===order.caseId):null;
     if(nft&&(!entry||order.cost!==entry.cost))return reply({error:'CASE_PRICE_CHANGED'},409);
     const cost=nft?entry.cost:PREMIUM_ROULETTE_COST;
     const prize=pickPremiumPrize(nft?casePool(entry):action==='oracle-case'?ORACLE_PRIZES:PREMIUM_PRIZES,action);
     if(nft)prize.caseId=entry.id;
-    if(nft && !prize.withdrawOnly)return reply({error:'UNAVAILABLE'},503);
+    if(nft && !prize.withdrawOnly && !(entry.oneIn && (prize.key==='none'||(entry.id==='cup'&&prize.key==='trophy'))))return reply({error:'UNAVAILABLE'},503);
     const prizeJson = JSON.stringify(prize);
     const script = ledger + `
       local bal = tonumber(redis.call('HGET', KEYS[1], 'balance') or '0')
