@@ -867,9 +867,9 @@ let allowNFT=false;
 function applyState(s){
  allowNFT=Boolean(s.nftEnabled);
  const log=$('upgradeHistory');
- log.replaceChildren(...(s.upgradeLog||[]).map(entry=>{
+ log.replaceChildren(...(Array.isArray(s.upgradeLog)?s.upgradeLog:[]).map(entry=>{
   const line=document.createElement('p');
-  line.textContent=(entry.won?'✅ ':'❌ ')+entry.input+' ('+entry.price+' ⭐) → '+entry.target+' ('+entry.cost+' ⭐) · '+fmtWhen(entry.at);
+  line.textContent=(entry.attemptId?'№'+String(entry.attemptId).slice(-6)+' · ':'')+(entry.won?'✅ ':'❌ ')+entry.input+' ('+entry.price+' ⭐) → '+entry.target+' ('+entry.cost+' ⭐) · '+fmtWhen(entry.at);
   return line
  }));
  if(!log.children.length)log.textContent='Пока нет попыток';
@@ -2052,34 +2052,76 @@ const upgrader=(()=>{
   if(cash()&&a.price>balance)return;
   const previousKey=b.key,previousPrice=b.price;
   const usedBalance=cash();
+  const outcome=won=>won?'Получено '+b.name+(b.withdrawOnly?' · Продать или вывести в «Подарках»':''):
+    'Неудача · '+(usedBalance?'-'+a.price+' ⭐':a.group?'Потеряно предметов: '+a.group.length:a.name+' сгорел');
   amount.disabled=true;
   working=go.disabled=from.disabled=to.disabled=mode.disabled=true;
   slide.disabled=true;rail.inert=$('uQuick').inert=true;
   go.textContent='Улучшение…';
   $('uResult').textContent='Определяем результат…';
-  let message='',finished=false,lastAngle=0;
+  let message='',finished=false,lastAngle=0,attemptId='',submitted=false;
   try{
-   const id=cash()?Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join(''):a.id;
-   const state=await api('upgrade-gift','POST',{mode:mode.value,id,ids:cash()?undefined:[...chosen],target:b.key,inputPrice:a.price,targetPrice:b.price});
+   attemptId=Array.from(window.crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('');
+   const id=usedBalance?attemptId:undefined;
+   submitted=true;
+   const state=await api('upgrade-gift','POST',{mode:mode.value,id,attemptId,ids:usedBalance?undefined:[...chosen],target:b.key,inputPrice:a.price,targetPrice:b.price});
+   if(typeof state.upgrade?.won!=='boolean')throw Error('NO_RESULT');
    const {roll,won}=state.upgrade;
-   $('uBalance').textContent='Баланс '+state.balance+' ⭐';
-   lastAngle=roll*360;
-   const end='rotate('+(1080+lastAngle)+'deg)';
-   const spin=dot.animate&&dot.animate([{transform:dot.style.transform||'rotate(0deg)'},{transform:end}],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:1550,easing:'cubic-bezier(.32,.02,.18,1)'}).finished.catch(()=>{});
+   finished=true;
+   message=outcome(won);
    if(!usedBalance)chosen=[];
    applyState(state);
-   await spin;
-   dot.style.transform=end;finished=true;
-
-   message=won?'Получено '+b.name+(b.withdrawOnly?' · Продать или вывести в «Подарках»':''):'Неудача · '+(cash()?'-'+a.price+' ⭐':a.group?'Потеряно предметов: '+a.group.length:a.name+' сгорел');
-   lionSound.fx(won?'prize':'miss')
+   lastAngle=roll*360;
+   const end='rotate('+(1080+lastAngle)+'deg)';
+   try{
+     if(dot.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+       const animation=dot.animate([{transform:dot.style.transform||'rotate(0deg)'},{transform:end}],{duration:1550,easing:'cubic-bezier(.32,.02,.18,1)'});
+       await animation.finished;
+     }
+     dot.style.transform=end;
+     lionSound.fx(won?'prize':'miss');
+   }catch{ /* Visual effects cannot change a settled result. */ }
   }catch(err){
-   if(err.message==='CHANCE_LIMIT'){message='Шанс выше 80%. Списания нет. Выберите более дорогую цель.'}else if(err.message==='PRICE_CHANGED'){message='Цена изменилась. Списания нет. Проверь новый шанс.';await prices()}else message='Проверь историю в профиле и инвентарь перед новой попыткой.';
-   await refreshState()
+   const reason=err.message;
+   const errors={
+     CHANCE_LIMIT:'Шанс выше 80%. Выберите более дорогую цель.',
+     PRICE_CHANGED:'Цена изменилась. Списания нет. Проверьте новый шанс.',
+     UPGRADE_UNAVAILABLE:'Эта комбинация недоступна. Выберите предметы заново.',
+     MISSING:'Одного из предметов уже нет в инвентаре. Выберите ставку заново.',
+     CONFLICT:'Подарок уже участвует в другой операции. Проверьте заявки на вывод.',
+     INSUFFICIENT_BALANCE:'Недостаточно Stars. Уменьшите ставку.',
+     UNAUTHORIZED:'Сессия истекла. Закройте приложение и откройте его снова из Telegram.',
+     RATE_LIMIT:'Слишком много запросов. Подождите минуту.',
+     BLOCKED:'Апгрейд недоступен для этого аккаунта.',
+     DUPLICATE:'Эта попытка уже обработана. Повторного списания нет.'
+   };
+   if(!submitted)message='Ставка не отправлена. Откройте приложение заново в Telegram.';
+   else{
+     const known=Object.prototype.hasOwnProperty.call(errors,reason);
+     if(!finished)message=known?errors[reason]:'Связь с сервером прервалась. Уточняем результат…';
+     $('uResult').textContent=message;
+     if(reason==='PRICE_CHANGED')void prices();
+     const reconcile=!finished&&(!known||reason==='DUPLICATE');
+     for(let pass=0;pass<(reconcile?2:1);pass++){
+       if(pass)await new Promise(resolve=>setTimeout(resolve,750));
+       try{
+         const fresh=await api('state');
+         const entry=Array.isArray(fresh.upgradeLog)&&fresh.upgradeLog.find(x=>x.attemptId===attemptId);
+         if(entry&&typeof entry.won==='boolean'){
+           if(!usedBalance)chosen=[];
+           message=outcome(entry.won);
+           finished=true;
+         }
+         applyState(fresh);
+         if(finished||known)break;
+       }catch{}
+     }
+     if(!finished&&!known)message='Не удалось подтвердить результат №'+attemptId.slice(-6)+'. Не повторяйте ставку до проверки истории.';
+   }
   }finally{
    working=false;
    restart();
-   if(usedBalance&&finished&&to.value===previousKey&&getTarget()?.price===previousPrice){
+   if(usedBalance&&finished&&lastAngle&&to.value===previousKey&&getTarget()?.price===previousPrice){
     dot.style.transform='rotate('+lastAngle+'deg)'
    }
    $('uResult').textContent=message

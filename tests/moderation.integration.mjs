@@ -173,7 +173,9 @@ for row in sys.stdin:
   await call('withdraw-gift',{id:nft.id});
   assert.equal(JSON.parse(await cmd('HGET',u,'withdrawals'))[0].gift.name,'Lol Pop');
   await seed();
-  const upgraded=await call('upgrade-gift',{...input,target:'cake',targetPrice:50});
+  const upgraded=await call('upgrade-gift',{...input,target:'cake',targetPrice:50,attemptId:'ff0123456789abcd'});
+  assert.equal(upgraded.upgradeLog[0].attemptId,'ff0123456789abcd');
+  assert.equal(upgraded.upgradeLog[0].won,upgraded.upgrade.won);
   assert.equal(upgraded.upgrade.won,upgraded.upgrade.roll<0.3);
   assert.equal(upgraded.upgradeLog.length,3);
   assert.equal(upgraded.inventory.length,upgraded.upgrade.won?1:0);
@@ -184,6 +186,7 @@ for row in sys.stdin:
   await call('upgrade-gift',{...cash,inputPrice:1.5},409);
   await call('upgrade-gift',{...cash,inputPrice:71,target:'ring',targetPrice:100},409);
   const result=await call('upgrade-gift',cash);
+  assert.equal(result.upgradeLog[0].attemptId,cash.id);
   assert.equal(result.balance,60);
   await call('upgrade-gift',cash,409);
   assert.equal(await cmd('HGET',u,'balance'),'60');
@@ -316,6 +319,25 @@ for row in sys.stdin:
     assert.equal(result.prize.source,'nft-case');
   }
 
+  await cmd('FLUSHDB');
+  await quoteCase(Date.now());
+  for(const count of [2,3,4]){
+    await put();
+    const selected=[ids[1],ids[0],...ids.slice(2,count)];
+    const attemptId=String(count).repeat(16);
+    const order={mode:'real',ids:selected,attemptId,target:'nft-plush-pepe',inputPrice:373+15*(count-1),targetPrice:1100};
+    if(count===2)order.id=selected[0];
+    if(count===3)order.id=selected[1];
+    const settled=await call('upgrade-gift',order);
+    assert.equal(settled.upgradeLog[0].attemptId,attemptId);
+    assert.equal(settled.upgradeLog[0].price,order.inputPrice);
+    assert.equal(settled.upgradeLog[0].won,settled.upgrade.won);
+    assert.ok(settled.inventory.every(g=>!selected.includes(g.id)));
+    assert.equal(settled.inventory.length,5-count+Number(settled.upgrade.won));
+    await call('upgrade-gift',order,409);
+    assert.equal(JSON.parse(await cmd('HGET',u,'upgradeLog')).length,count-1);
+    console.log('API upgrade confirmed',count);
+  }
   { // Simulate Telegram refusing the admin notification, using only the fake DB.
   await cmd('FLUSHDB');
   await cmd('HSET',u,'inventory',JSON.stringify([caseGift]));
