@@ -7,7 +7,10 @@ test('NFT cases use identical prices, weights and gifts on the server and in the
   const load=file=>JSON.parse(readFileSync(new URL('../'+file,import.meta.url),'utf8').match(/const nftCases=(\[[\s\S]*?\]);/)[1]);
   const cases=load('api/index.js');
   assert.deepEqual(load('index.html'),cases);
-  assert.deepEqual(cases.map(c=>c.cost),[649,449,849,1999,619,749,1499,229,489,559,639,899,1029,839,879,1799,1349,1899]);
+  for(const c of cases){
+    const weighted=c.gifts.reduce((sum,[slug,w])=>sum+w*catalog.find(g=>g.key===(slug==='trophy'?slug:'nft-'+slug)).price,0);
+    assert.equal(c.cost,Math.ceil(weighted/85),c.id);
+  }
   assert.equal(new Set(cases.map(c=>c.id)).size,18);
   assert.deepEqual(cases.find(c=>c.id==='cup-nft').gifts[0],['trophy',70]);
   for(const c of cases){
@@ -30,6 +33,7 @@ test('all or nothing cases have one prize and one empty outcome',async()=>{
   assert.equal(parse(api).length,5);
   for(const c of parse(api)){
     const [item,empty]=pool(c);
+    assert.equal(c.cost,Math.ceil(item.price*100/(85*c.oneIn)));
     assert.equal(item.chance,100/c.oneIn);
     assert.equal(Boolean(item.withdrawOnly),c.id!=='cup');
     assert.equal(empty.nothing,true);

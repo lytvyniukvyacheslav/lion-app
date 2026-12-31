@@ -1,30 +1,37 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {quotes,refreshMarket} from '../lib/market.js';
+import {marketKey,refreshMarket} from '../lib/market.js';
 import {catalog} from '../lib/gift-catalog.js';
-test('126 local NFT illustrations, Telegram Stars only, refresh lock and last known prices',async t=>{
+
+test('126 fixed Telegram Stars prices match local art and client without external requests',async t=>{
  const items=catalog.filter(g=>g.withdrawOnly);
+ const client=JSON.parse(readFileSync('index.html','utf8').match(/const marketData=(\[.*?\]);/)[1]);
  assert.equal(items.length,126);
- for(const g of items)assert.equal(readFileSync('nft/'+g.key.slice(4)+'.webp').toString('ascii',8,12),'WEBP');
- const data={gifts:[{name:'Lol Pop',offers:[{market:'telegram',currency:'GRAM',price:7},{market:'telegram',currency:'STARS',price:352,updated_at:new Date().toISOString()}]}]};
- assert.equal(quotes(data)['nft-lol-pop'].price,352);
+ assert.equal(client.length,126);
  const saved=globalThis.fetch;
  t.after(()=>globalThis.fetch=saved);
- let calls=0,locked=false,raw;
- const redis=async ([op,...args])=>{
-  if(op==='GET')return raw;
-  if(op==='SET'){if(locked)return null;locked=true;return 'OK'}
-  if(op==='EVAL')raw=args.at(-1);
- };
- globalThis.fetch=async url=>{
-  calls++;
-  return url.includes('starprice.me')?Response.json(data):new Response('maintenance',{status:503})
+ globalThis.fetch=()=>assert.fail('unexpected external market');
+ let raw;
+ const redis=async ([op,key,data,flag])=>{
+   assert.equal(key,marketKey);
+   if(op==='GET')return raw;
+   assert.equal(op,'SET');
+   assert.equal(flag,'NX');
+   raw=data;
  };
  const state=await refreshMarket(redis);
- assert.equal(state.prices['nft-lol-pop'].price,352);
- assert.equal(state.prices['nft-plush-pepe'].price,423244);
- const before=calls;
- await refreshMarket(redis);
- assert.equal(calls,before);
+ assert.equal(state.count,126);
+ assert.equal(state.prices['nft-instant-ramen'].price,624);
+ assert.equal(state.prices['nft-plush-pepe'].price,684699);
+ assert.equal(Object.values(state.prices).filter(p=>p.via==='Lion Gift').length,8);
+ for(const g of items){
+   assert.equal(g.price,Math.ceil(g.baseStars*105/100));
+   const slug=g.key.slice(4);
+   assert.equal(readFileSync('nft/'+slug+'.webp').toString('ascii',8,12),'WEBP');
+   assert.equal(state.prices[g.key].price,g.price);
+   assert.equal(state.prices[g.key].fixed,true);
+   assert.equal(client.find(c=>c.slug===slug).stars,g.price);
+ }
+ assert.deepEqual((await refreshMarket(redis)).prices,state.prices);
 });
