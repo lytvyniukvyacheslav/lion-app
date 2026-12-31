@@ -476,9 +476,6 @@ body.game-focus .top{display:none}
 }
 </style><style>
 #caseDetail .adminChance{display:none!important}
-#dropRates{margin:14px 0;padding:14px;background:#151e39;border-radius:16px;color:#dce6ff}
-#dropRates summary{cursor:pointer;font-weight:700}
-#dropRates p{display:flex;justify-content:space-between;margin:9px 0 0}
 #rewardGrid .reward{min-width:0;overflow-wrap:anywhere}
 #rewardGrid .price{display:block;font-size:15px}
 #rewardGrid .emoji img{width:64px;height:64px;object-fit:contain}
@@ -488,6 +485,24 @@ body.game-focus .top{display:none}
 #nftVault>img.nftArt{width:115px;height:115px}
 #nftVault p{font-size:14px;color:#ccdaef}
 #caseShelf button:last-child{grid-column:1/-1;grid-template-columns:1fr 1fr 1fr;align-items:center}
+</style><style>
+#casePointer{position:absolute;top:0;left:50%;z-index:4;width:18px;height:17px;margin-left:-9px;transform-origin:50% 0;clip-path:polygon(0 0,100% 0,50% 100%);background:linear-gradient(120deg,#fff,var(--marker))}
+#caseDetail #neonWindow:before{display:none}
+.caseSpark{position:fixed;width:6px;height:11px;pointer-events:none;z-index:99999;border-radius:60% 10%;box-shadow:0 0 7px currentColor;background:currentColor}
+@media(prefers-reduced-motion:no-preference){
+#caseShelf button{animation-delay:calc(var(--order)*38ms)}
+#caseShelf button img{animation:caseFloat 3.6s ease-in-out infinite;animation-delay:calc(var(--order)*-.53s)}
+@keyframes caseFloat{0%,100%{transform:translateY(2px) rotate(-3deg)}50%{transform:translateY(-4px) rotate(3deg)}}
+#caseDetail.rolling #neonWindow{box-shadow:0 0 19px var(--marker)}
+#caseDetail.rolling .duoArt img,#caseDetail.rolling #nftVault>img{animation:caseOrbit 1.3s ease-in-out infinite}
+@keyframes caseOrbit{50%{transform:translateY(-6px) rotate(10deg) scale(1.08);filter:drop-shadow(0 0 15px var(--marker))}}
+#caseDetail.rolling #neonTrack span:not(.passing){opacity:.73}
+#caseDetail.rolling #neonTrack .passing{transform:scale(1.055);filter:brightness(1.15)}
+#caseDetail.rolling .loot{animation:caseCharge .75s ease-in-out infinite alternate}
+@keyframes caseCharge{to{filter:brightness(1.22);transform:scale(.97)}}
+body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
+@keyframes prizeIn{0%{transform:scale(.45) rotate(-12deg);opacity:0}70%{transform:scale(1.13)}100%{transform:scale(1)}}
+}
 </style></head>
 <body>
 <div class="app">
@@ -528,14 +543,14 @@ body.game-focus .top{display:none}
   <section class="case" id="neonCase">
     <div class="caseHead"><h2>✦ НЕОН</h2><div class="pill">30 ⭐</div></div>
     <div id="neonCover" aria-hidden="true"></div>
-    <div id="neonWindow" aria-hidden="true"><div id="neonTrack"></div></div>
-    <p>Призы и шансы как в Lion. Возможен пустой результат.</p>
+    <div id="neonWindow" aria-hidden="true"><i id="casePointer"></i><div id="neonTrack"></div></div>
+    <p>Возможен пустой результат.</p>
     <button type="button" class="primary" id="neonSpin" disabled>ОТКРЫТЬ НЕОН · 30 ⭐</button>
   </section>
   <div id="duoCases">
     <article id="stormCard">
       <h3>ГРОЗА</h3><div class="duoArt" id="stormArt" aria-hidden="true"></div>
-      <p>Призы и шансы Lion<br>Возможен пустой результат</p>
+      <p>Возможен пустой результат</p>
       <button id="stormSpin" disabled>Открыть · 30 ⭐</button>
     </article>
     <article id="oracleCard">
@@ -647,7 +662,7 @@ body.game-focus .top{display:none}
     <div id="premiumChest" class="loot gold"></div>
 
     <button class="premiumSpin" id="premiumSpin">ОТКРЫТЬ · 70 ⭐</button>
-    <div class="premiumStatus" id="premiumStatus">Результат выбирается сервером по указанным шансам.</div>
+    <div class="premiumStatus" id="premiumStatus">Возможен пустой результат.</div>
   </div>
 </section>
 
@@ -872,6 +887,7 @@ async function revealChest(id,prize){lionSound.fx("open");
  if(prize.nothing)label.textContent='—';else renderGiftArt(label,prize);
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
    el.classList.add('reveal');
+   if(!prize.nothing)setTimeout(()=>caseBurst(el),850);
    await new Promise(resolve=>setTimeout(resolve,1550));
    el.classList.remove('reveal');
  }
@@ -892,6 +908,22 @@ function neonTiles(items){
  }));
 }
 const goldReel=[['Торт','🎂',22],['Шампанское','🍾',22],['Букет','💐',22],['Ничего','—',12],['Алмаз','💎',10],['Кубок','🏆',10],['Random NFT','🖼️',2]].map(([name,emoji,chance])=>({name,emoji,chance}));
+function caseBurst(el){
+ if(!el?.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const rect=el.getBoundingClientRect();
+ if(!rect.width)return;
+ for(let i=0;i<18;i++){
+   const a=i*Math.PI/9,r=52+Math.random()*56;
+   const p=document.createElement('i');
+   p.className='caseSpark';
+   Object.assign(p.style,{left:rect.left+rect.width/2+'px',top:rect.top+rect.height/2+'px',color:['#fff2a9','#8dfeff','#dda4ff'][i%3]});
+   document.body.append(p);
+   const motion=p.animate([{transform:'scale(.2)',opacity:0},{offset:.2,opacity:1},
+     {transform:'translate('+Math.cos(a)*r+'px,'+Math.sin(a)*r+'px) rotate(240deg)',opacity:0}],
+     {duration:470+i*10,easing:'ease-out'});
+   motion.onfinish=motion.oncancel=()=>p.remove();
+ }
+}
 async function neonReveal(w,gold=false){
  const pool=Array.isArray(gold)?gold:gold?goldReel:G;
  $('neonWindow').scrollIntoView({block:'nearest'});
@@ -909,12 +941,32 @@ async function neonReveal(w,gold=false){
      {transform:position(stop+.08),offset:.94,easing:'ease-out'},
      {transform:position(stop)}],{duration:3900});
    $('neonCase').classList.add('rolling');
-   try{await roll.finished.catch(()=>{})}finally{$('neonCase').classList.remove('rolling')}
+   detail.classList.add('rolling');
+   let frame,previous;
+   const tick=()=>{
+     const x=new DOMMatrixReadOnly(getComputedStyle(track).transform).m41;
+     const tile=track.children[Math.round((-x-36)/80)];
+     if(tile&&tile!==previous){
+       previous?.classList.remove('passing');
+       tile.classList.add('passing');
+       previous=tile;
+       $('casePointer').animate([{transform:'rotate(-19deg)'},{transform:'rotate(0deg)'}],75);
+     }
+     frame=requestAnimationFrame(tick);
+   };
+   if(window.DOMMatrixReadOnly)frame=requestAnimationFrame(tick);
+   try{await roll.finished.catch(()=>{})}finally{
+     cancelAnimationFrame(frame);
+     previous?.classList.remove('passing');
+     detail.classList.remove('rolling');
+     $('neonCase').classList.remove('rolling');
+   }
  }
  const landed=track.children[stop];
  landed.classList.add('landed');
  if(landed.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
    landed.animate([{transform:'scale(.93)'},{transform:'scale(1.09)'},{transform:'scale(1)'}],390);
+ if(!w.nothing)caseBurst(landed);
  lionSound.neonDrop(w.nothing);
  await new Promise(resolve=>setTimeout(resolve,460));
 }
@@ -1549,14 +1601,6 @@ const caseList=[
 ];
 const detail=$('caseDetail'),shelf=$('caseShelf');
 detail.append($('premiumBox'));
-const rates=document.createElement('details');
-rates.id='dropRates';detail.append(rates);
-function displayRates(pool){
- rates.open=false;
- const rows=new Map();
- for(const g of pool)rows.set(g.name,(rows.get(g.name)||0)+g.chance);
- rates.innerHTML='<summary>Шансы выпадения</summary>'+Array.from(rows,([name,chance])=>'<p>'+name+'<b>'+chance+'%</b></p>').join('');
-}
 function selectCase(index){
  if(busy||premiumBusy)return;
  shelf.hidden=index!=null;
@@ -1570,12 +1614,11 @@ function selectCase(index){
  }
  $('duoCases').hidden=!['stormSpin','oracleSpin'].includes(id);
  const pool=id==='nftSpin'?nftReel:id==='oracleSpin'?oracleReel:cost===70?goldReel:G;
- displayRates(cost?pool:[['1 ⭐',37.5],['2 ⭐',25],['3 ⭐',18.75],['4 ⭐',12.5],['Мишка',6.25]].map(([name,chance])=>({name,chance})));
  const rewards=detail.querySelector('.rewards');
  rewards.hidden=!cost;
  if(cost===30)buildRewards();
  else if(cost)$('rewardGrid').innerHTML=pool.map(g=>'<div class="reward">'+giftVisual(g)+'<div class="name">'+g.name+'</div></div>').join('');
- detail.append(rewards,rates);
+ detail.append(rewards);
  if(cost){
    $(id).before($('neonWindow'));
    detail.style.setProperty('--marker',tint);
@@ -1585,6 +1628,7 @@ function selectCase(index){
 }
 caseList.forEach(([name,slug,id,cost,tint],index)=>{
  const button=document.createElement('button');
+ button.style.setProperty('--order',index);
  button.style.setProperty('--tint',tint);
  button.innerHTML=nftMarkup({slug})+name+'<span>'+(cost?cost+' ⭐':'Бесплатно')+'</span>';
  button.onclick=()=>selectCase(index);
