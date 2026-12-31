@@ -531,6 +531,10 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 #wdDialog button{flex:1;min-height:46px;background:#323e62;border:none;border-radius:14px;color:white;font-weight:700}
 #wdDialog #wdSend{background:linear-gradient(110deg,#7842e6,#3063d9)}
 #wdDialog button:disabled{opacity:.55}
+</style><style>
+#crashSound{display:none}
+#games.focus-rocket #crashSound{display:block;margin-left:auto;background:#24355c;border:1px solid #546b9f;color:#fff;border-radius:14px;padding:9px;font:700 13px system-ui;white-space:nowrap}
+#games.focus-rocket .gameFocusBar{gap:6px;flex-wrap:wrap}
 </style></head>
 <body>
 <div class="app">
@@ -550,7 +554,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 </section>
 
 <section id="games" class="page">
-  <div class="gameFocusBar" id="gameFocusBar"><button class="gameFocusBack" id="gameBack">‹ Назад</button><div class="gameFocusTitle" id="gameFocusTitle">Игра</div></div>
+  <div class="gameFocusBar" id="gameFocusBar"><button class="gameFocusBack" id="gameBack">‹ Назад</button><div class="gameFocusTitle" id="gameFocusTitle">Игра</div><button type="button" id="crashSound" aria-label="Музыка в Краше" aria-pressed="false">▶ Музыка</button></div>
 <div id="caseRoom">
 <button id="openCases" hidden></button>
 <div id="caseShelf"></div>
@@ -1543,16 +1547,40 @@ $('premiumSpin').onclick=async()=>{if(busy||pending||premiumBusy||balance<70)ret
 const lionSound=(()=>{
  let ctx,mode='home',source,gain,loading;
  const buffers={};
- const crashMusic=new Audio();
- crashMusic.preload='none';
- crashMusic.loop=true;
- crashMusic.volume=.32;
- crashMusic.src='/sounds/superfresh.mp3';
- function startCrash(){
-  if(mode==='rocket'&&!document.hidden&&crashMusic.paused){
-   crashMusic.play().catch(()=>{}); // Retry on a user gesture if autoplay was blocked.
-  }
+ const toggle=$('crashSound');
+ let chorusLoad,muted=false,starting=false;
+ function renderSound(){
+  const playing=!!source&&mode==='rocket'&&ctx?.state==='running';
+  toggle.textContent=playing?'🔊 Звук':starting?'♪ …':'▶ Музыка';
+  toggle.setAttribute('aria-pressed',String(playing));
  }
+ function stopMusic(){
+  source?.stop();source=null;
+ }
+ async function startCrash(){
+  if(mode!=='rocket'||document.hidden||muted||starting)return;
+  starting=true;renderSound();
+  try{
+   ctx??=new (window.AudioContext||window.webkitAudioContext)();
+   if(ctx.state!=='running')await ctx.resume();
+   if(!chorusLoad)chorusLoad=fetch('/sounds/crash-chorus.mp3').then(res=>{
+     if(!res.ok)throw Error('chorus');
+     return res.arrayBuffer();
+   }).then(bytes=>ctx.decodeAudioData(bytes));
+   const clip=await chorusLoad;
+   if(mode!=='rocket'||document.hidden||muted||source)return;
+   const node=ctx.createBufferSource();
+   node.buffer=clip;node.loop=true;node.loopEnd=Math.min(12.8,clip.duration);
+   gain=ctx.createGain();gain.gain.value=.46;
+   node.connect(gain).connect(ctx.destination);node.start();
+   source=node;
+  }catch{chorusLoad=null}
+  finally{starting=false;renderSound()}
+ }
+ toggle.onclick=()=>{
+   if(source&&ctx?.state==='running'){muted=true;stopMusic();renderSound()}
+   else {muted=false;startCrash()}
+ };
  function play(){
   if(mode==='rocket'){startCrash();return}
   if(!buffers.music||document.hidden)return;
@@ -1594,21 +1622,22 @@ const lionSound=(()=>{
    }catch{loading=null}
  }
  document.addEventListener('click',event=>{
-  if(mode==='rocket'&&!$('gameBack').contains(event.target))startCrash();
+  if(toggle.contains(event.target))return;
+  if(mode==='rocket'&&!$('gameBack').contains(event.target)&&!source)startCrash();
   if(!loading||ctx?.state!=='running')unlock()
  },true);
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){crashMusic.pause();ctx?.suspend().catch(()=>{})}
+  if(document.hidden){ctx?.suspend().catch(()=>{})}
   else {startCrash();if(ctx)unlock()}
  });
 
  return {
   scene(next){
    if(next===mode)return;
-   if(mode==='rocket'){crashMusic.pause();crashMusic.currentTime=0}
+   if(mode==='rocket')stopMusic();
    mode=next;
    if(mode==='rocket'){
-    source?.stop();source=null;
+    stopMusic();
     startCrash();
     return;
    }
