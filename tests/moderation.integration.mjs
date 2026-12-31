@@ -51,6 +51,16 @@ for row in sys.stdin:
   const message=(id,text)=>update({message:{from:{id},chat:{id,type:'private'},text}});
   const click=(data,id=42)=>update({callback_query:{from:{id},id:String(n),data,message:{chat:{id,type:'private'},message_id:1}}});
   const u='lion:user:7';
+  for(const id of [7,42]){
+    const user=JSON.stringify({id,first_name:'Tester'});
+    const hash=createHmac('sha256',key).update('auth_date='+auth_date+'\nuser='+user).digest('hex');
+    const headers={authorization:'tma '+new URLSearchParams({user,auth_date,hash})};
+    const res=await api.fetch(new Request('https://example.invalid/api/index?action=state',{headers}));
+    assert.equal(res.status,200);
+    const data=await res.json();
+    if(id===42)assert.match(data.cowBeta.room,/id="cowRoom"/);
+    else assert.ok(!('cowBeta' in data));
+  }
   await update({message:{from:{id:42},chat:{id:-123,type:'group'},text:'/admin'}});
   await message(7,'/admin');
   assert.equal(messages.length,0);

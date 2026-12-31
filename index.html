@@ -575,22 +575,13 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 <button type="button" data-game="openArena" style="--glow:#804698">Lion Arena<span>↗</span><img src="nft/heroic-helmet.webp" alt=""></button>
 <button type="button" data-game="openRocket" style="--glow:#245ab2">Ракета<span>↗</span><img src="nft/stellar-rocket.webp" alt=""></button>
 <button type="button" data-game="openMines" style="--glow:#914358">Мины<span>↗</span><img src="nft/ion-gem.webp" alt=""></button>
-<button type="button" data-game="openCow" style="--glow:#309a87">Коровка<span>Перейти дорогу ↗</span><img src="cow.svg" alt=""></button>
 </div>
 
 </section>
 
 <section id="games" class="page">
   <div class="gameFocusBar" id="gameFocusBar"><button class="gameFocusBack" id="gameBack">‹ Назад</button><div class="gameFocusTitle" id="gameFocusTitle">Игра</div></div>
-<button hidden id="openCow"></button>
-<div id="cowRoom">
- <div id="cowScore"><span id="cowPoints"></span><span id="cowBest"></span></div>
- <div id="cowField"><div id="cowRoad"></div><img id="cowRunner" src="cow.svg" alt="Коровка"></div>
- <div id="cowTip" role="status"></div>
- <button id="cowTap" class="primary"></button>
- <button id="cowTake">Забрать очки</button>
- <p>Нажимай «Шаг», когда следующая полоса свободна. Машина сбивает коровку — очки раунда сгорают. Можно забрать их после любого перехода. Без ставок и выплат в ⭐.</p>
-</div>
+<template id="cowSlot"></template>
 <div id="caseRoom">
 <button id="openCases" hidden></button>
 <div class="caseFunds">Баланс <output id="caseBalance"></output></div>
@@ -912,6 +903,16 @@ function renderBetHistory(){const box=$('betHistory');if(!box)return;if(!betHist
 async function api(action,method='GET',body){if(!initData)throw new Error('Открой Lion внутри Telegram');const r=await fetch('/api/index?action='+encodeURIComponent(action),{method,headers:{Authorization:'tma '+initData,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});const data=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(data.error||'Ошибка сервера');e.data=data;throw e}return data}
 let allowNFT=false;
 function applyState(s){
+ if(s.isAdmin===true&&s.cowBeta&&!cowGame){
+   $('cowSlot').insertAdjacentHTML('beforebegin',s.cowBeta.room);
+   cowGame=mountCow(s.cowBeta.points);
+   $('hub').insertAdjacentHTML('beforeend',s.cowBeta.card);
+   $('hub').querySelector('[data-game="openCow"]').onclick=()=>{
+     $('home').classList.remove('active');
+     $('games').classList.add('active');
+     $('openCow').click()
+   }
+ }
  allowNFT=Boolean(s.nftEnabled);
  const log=$('upgradeHistory');
  log.replaceChildren(...(Array.isArray(s.upgradeLog)?s.upgradeLog:[]).map(entry=>{
@@ -2456,9 +2457,10 @@ const lionArena=(()=>{
  return {stop}
 })();
 
-const cowGame=(()=>{
+let cowGame=null;
+function mountCow(points){
  const road=$('cowRoad'),runner=$('cowRunner'),tap=$('cowTap'),take=$('cowTake');
- const points=[100,120,150,185,230,290,370,480,640,850,1000];
+
  let best=0,step,phase,frame,cars,started,moveAt,offset;
  try{best=Number(localStorage.getItem('roadBest'))||0}catch{}
  function stop(){cancelAnimationFrame(frame);phase='off'}
@@ -2529,10 +2531,10 @@ const cowGame=(()=>{
    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)runner.animate([{transform:'translateY(0)'},{transform:'translateY(-16px)'},{transform:'translateY(0)'}],350);
    display('Переход…')
  };
- $('openCow').onclick=()=>{enterGameFocus('cow','Коровка');reset()};
+ $('openCow').onclick=()=>{enterGameFocus('cow','Коровка · Бета');reset()};
  return {stop}
-})();
-function exitGameFocus(){cowGame.stop();lionSound.scene("home");lionArena.stop();
+}
+function exitGameFocus(){cowGame?.stop();lionSound.scene("home");lionArena.stop();
   stopFlight();
   const games=$('games');if(games)games.classList.remove('gameFocus','focus-rocket','focus-mines','focus-premium','focus-arena','focus-upgrade','focus-cases','focus-cow');
   document.body.classList.remove('game-focus');

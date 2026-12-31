@@ -618,6 +618,19 @@ async function getState(userId) {
     shareNextAt,
     shareAvailable: !shareNextAt || Date.now() >= shareNextAt,
     isAdmin: Number(userId) === ADMIN_TELEGRAM_ID,
+    cowBeta: Number(userId) === ADMIN_TELEGRAM_ID ? {
+      points: [100,120,150,185,230,290,370,480,640,850,1000],
+      card: "<button type=\"button\" data-game=\"openCow\" style=\"--glow:#309a87\">Коровка<span>Бета ↗</span><img src=\"cow.svg\" alt=\"\"></button>",
+      room: `<button hidden id="openCow"></button>
+<div id="cowRoom">
+ <div id="cowScore"><span id="cowPoints"></span><span id="cowBest"></span></div>
+ <div id="cowField"><div id="cowRoad"></div><img id="cowRunner" src="cow.svg" alt="Коровка"></div>
+ <div id="cowTip" role="status"></div>
+ <button id="cowTap" class="primary"></button>
+ <button id="cowTake">Забрать очки</button>
+ <p>Нажимай «Шаг», когда следующая полоса свободна. Машина сбивает коровку — очки раунда сгорают. Можно забрать их после любого перехода. Без ставок и выплат в ⭐.</p>
+</div>`
+    } : undefined,
     tasks: {
       channel: String(taskChannelRaw || '') === '1',
       chat: String(taskChatRaw || '') === '1',
