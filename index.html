@@ -450,6 +450,21 @@ body.game-focus .top{display:none}
 #duoCases button:disabled{opacity:.55}
 </style><style>
 #hub #casesHub{grid-column:1/-1;background:radial-gradient(ellipse at 80% 90%,#7046c8,transparent 76%),#201e47;font-size:23px}
+#hub [data-game="openCow"]{grid-column:1/-1;background:radial-gradient(ellipse at 80% 90%,#309a87,transparent 74%),#122f3c}
+#hub [data-game="openCow"] img{width:92px;right:7%}
+#cowRoom{display:none;text-align:center}
+#games.focus-cow #cowRoom{display:block}
+#cowField{position:relative;overflow:hidden;border-radius:24px;background:radial-gradient(circle at 82% 18%,#fff7b7 0 7%,transparent 7.5%),radial-gradient(ellipse 85% 48% at 20% 104%,#62bc80 99%,transparent),radial-gradient(ellipse 80% 59% at 92% 100%,#399578 99%,transparent),linear-gradient(#579bd9,#c5f2ff);padding:14px}
+#cowField img{display:block;width:42%;max-width:155px;margin:15px auto;filter:drop-shadow(0 9px 3px #13545b50)}
+#cowScore{display:flex;justify-content:space-between;font-weight:800;background:#122b46b0;padding:9px 13px;border-radius:15px}
+#cowTrack{height:36px;position:relative;background:#173147;border:4px solid #173147;border-radius:18px;margin:18px 4px 8px}
+#cowZone{position:absolute;top:0;height:100%;background:repeating-linear-gradient(120deg,#55dc97 0 6px,#86ffc1 6px 12px);border-radius:12px}
+#cowPin{position:absolute;top:-6px;height:40px;width:8px;background:white;box-shadow:0 0 0 2px #173147,0 3px 8px #0007;border-radius:5px;transform:translateX(-50%)}
+#cowMilk{height:12px;border-radius:9px;background:#0c493f70;overflow:hidden;margin:6px 0}
+#cowMilk div{background:white;height:100%;transition:width .2s}
+#cowTip{min-height:48px;margin:14px 0;font-size:16px}
+#cowTake{width:100%;padding:14px;background:#204654;color:white;border-radius:16px;margin-top:10px;font-weight:800}
+#cowRoom button:disabled{opacity:.5}
 #hub #casesHub img{width:105px;right:7%}
 #caseRoom,#caseRoom [hidden]{display:none!important}
 #games.focus-cases #caseRoom{display:block!important}
@@ -552,12 +567,26 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 <button type="button" data-game="openArena" style="--glow:#804698">Lion Arena<span>↗</span><img src="nft/heroic-helmet.webp" alt=""></button>
 <button type="button" data-game="openRocket" style="--glow:#245ab2">Ракета<span>↗</span><img src="nft/stellar-rocket.webp" alt=""></button>
 <button type="button" data-game="openMines" style="--glow:#914358">Мины<span>↗</span><img src="nft/ion-gem.webp" alt=""></button>
+<button type="button" data-game="openCow" style="--glow:#309a87">Коровка<span>На реакцию ↗</span><img src="cow.svg" alt=""></button>
 </div>
 
 </section>
 
 <section id="games" class="page">
   <div class="gameFocusBar" id="gameFocusBar"><button class="gameFocusBack" id="gameBack">‹ Назад</button><div class="gameFocusTitle" id="gameFocusTitle">Игра</div></div>
+<button hidden id="openCow"></button>
+<div id="cowRoom">
+ <div id="cowField">
+  <div id="cowScore"><span id="cowPoints"></span><span id="cowBest"></span></div>
+  <img src="cow.svg" alt="Коровка">
+  <div id="cowMilk"><div></div></div>
+  <div id="cowTrack"><div id="cowZone"></div><div id="cowPin"></div></div>
+ </div>
+ <div id="cowTip" role="status"></div>
+ <button id="cowTap" class="primary"></button>
+ <button id="cowTake">Забрать очки</button>
+ <p>10 попаданий наполняют бидон. Промах обнуляет очки раунда. Игра без ставок, очки не меняются на ⭐.</p>
+</div>
 <div id="caseRoom">
 <button id="openCases" hidden></button>
 <div class="caseFunds">Баланс <output id="caseBalance"></output></div>
@@ -1679,7 +1708,7 @@ const lionSound=(()=>{
 
 function enterGameFocus(kind,title){lionSound.scene(kind);
   const games=$('games');if(!games)return;
-  games.classList.remove('focus-rocket','focus-mines','focus-premium','focus-arena','focus-upgrade','focus-cases');
+  games.classList.remove('focus-rocket','focus-mines','focus-premium','focus-arena','focus-upgrade','focus-cases','focus-cow');
   games.classList.add('gameFocus','focus-'+kind);
   document.body.classList.add('game-focus');
   if($('gameFocusTitle'))$('gameFocusTitle').textContent=title||'Игра';
@@ -2423,9 +2452,66 @@ const lionArena=(()=>{
  return {stop}
 })();
 
-function exitGameFocus(){lionSound.scene("home");lionArena.stop();
+const cowGame=(()=>{
+ let hits=0,best=0,playing=false,frame,start,left,width,pos;
+ try{best=Number(localStorage.getItem('cowBest'))||0}catch{}
+ function stop(){playing=false;cancelAnimationFrame(frame)}
+ function draw(){
+   $('cowPoints').textContent=hits*100+' очков';
+   $('cowBest').textContent='Рекорд '+best;
+   $('cowMilk').firstElementChild.style.width=hits*10+'%';
+   $('cowTap').textContent=playing?'Собрать молоко':'Начать';
+   $('cowTake').disabled=!playing||!hits
+ }
+ function move(){
+   const phase=(performance.now()-start)/(1400-hits*75)%2;
+   pos=100*(1-Math.abs(phase-1));
+   $('cowPin').style.left=pos+'%';
+   frame=requestAnimationFrame(move)
+ }
+ function target(){
+   width=34-hits*2;
+   left=12+Math.random()*(76-width);
+   Object.assign($('cowZone').style,{left:left+'%',width:width+'%'});
+   start=performance.now();
+   cancelAnimationFrame(frame);move()
+ }
+ function bank(){
+   if(!playing||!hits)return;
+   stop();best=Math.max(best,hits*100);
+   try{localStorage.setItem('cowBest',best)}catch{}
+   $('cowTip').textContent=(hits===10?'Полный бидон! ':'')+'Забрано '+hits*100+' очков.';
+   lionSound.fx('prize');draw()
+ }
+ $('cowTake').onclick=bank;
+ $('cowTap').onclick=()=>{
+   if(!playing){
+     playing=true;hits=0;target();
+     $('cowTip').textContent='Нажми, когда полоска в зелёной зоне.'
+   }else if(pos>=left&&pos<=left+width){
+     hits++;
+     if(hits===10)return bank();
+     lionSound.fx('tile');
+     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('cowField').querySelector('img').animate([{transform:'translateY(0)'},{transform:'translateY(-16px) rotate(7deg)'},{transform:'translateY(0)'}],310);
+     $('cowTip').textContent='Попадание! '+hits+' из 10. Продолжай или забери очки.';
+     target()
+   }else{
+     stop();hits=0;lionSound.fx('miss');$('cowTip').textContent='Мимо! Молоко пролилось. Попробуй ещё раз.'
+   }
+   draw()
+ };
+ $('openCow').onclick=()=>{
+   enterGameFocus('cow','Коровка');stop();hits=0;
+   Object.assign($('cowZone').style,{left:'33%',width:'34%'});
+   $('cowPin').style.left='12%';
+   $('cowTip').textContent='Останови белую полоску в зелёной зоне, чтобы собрать молоко.';
+   draw()
+ };
+ return {stop}
+})();
+function exitGameFocus(){cowGame.stop();lionSound.scene("home");lionArena.stop();
   stopFlight();
-  const games=$('games');if(games)games.classList.remove('gameFocus','focus-rocket','focus-mines','focus-premium','focus-arena','focus-upgrade','focus-cases');
+  const games=$('games');if(games)games.classList.remove('gameFocus','focus-rocket','focus-mines','focus-premium','focus-arena','focus-upgrade','focus-cases','focus-cow');
   document.body.classList.remove('game-focus');
   ['rocketBox','minesBox','premiumBox'].forEach(id=>$(id)?.classList.remove('show'));
   window.scrollTo({top:0,behavior:'instant'});
