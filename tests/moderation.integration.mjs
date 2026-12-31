@@ -276,11 +276,22 @@ for row in sys.stdin:
   assert.equal((await upgrade(force(0),u,{...nftWager,id:secondCase.id})).won,true);
   assert.equal(await upgrade(force(0),u,{...nftWager,id:secondCase.id}),'MISSING');
 
+  // At 80% the upgrade is valid. Above it no balance or items may be spent.
+  const limit={...cash,id:'1234000011112222',target:'ring',targetPrice:100};
+  const priorFunds=Number(await cmd('HGET',u,'balance'));
+  assert.equal(await upgrade(force(0),u,{...limit,inputPrice:81}),'CHANCE_LIMIT');
+  assert.equal(Number(await cmd('HGET',u,'balance')),priorFunds);
+  assert.equal((await upgrade(force(79),u,{...limit,inputPrice:80})).won,true);
   const group=[caseGift,...[1,2,3,4].map(n=>({...source,id:String(n).repeat(16)}))];
   const ids=group.slice(0,4).map(g=>g.id);
   const multi={...nftWager,id:ids[0],ids,inputPrice:418};
   const put=()=>cmd('HSET',u,'inventory',JSON.stringify(group));
   await put();
+  const near={...multi,target:'nft-plush-pepe',targetPrice:522};
+  await cmd('SET',marketKey,JSON.stringify({prices:{[caseGift.key]:{price:373,at:Date.now()},'nft-plush-pepe':{price:474,at:Date.now()}}}));
+  assert.equal(await upgrade(force(0),u,near),'CHANCE_LIMIT');
+  assert.deepEqual(JSON.parse(await cmd('HGET',u,'inventory')),group);
+  await quoteCase(Date.now());
   for(const bad of [[],[ids[0],ids[0]],group.map(g=>g.id)]){
     assert.equal(await upgrade(force(0),u,{...multi,ids:bad}),'INVALID');
   }

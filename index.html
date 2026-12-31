@@ -614,7 +614,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 <div id="uResult" role="status"></div>
 <button id="uGo">Улучшить</button>
 
-<small id="uRisk"></small>
+<small id="uRisk"></small><small style="display:block;text-align:center;color:#bfcae8">Максимальный шанс — 80%</small>
 <dialog id="uPicker"><div class="uHead"><strong id="uTitle">Выберите цель</strong><button id="uClose" aria-label="Закрыть">✕</button></div>
 <input id="uQuery" type="search" placeholder="Название или цена в ⭐"><div id="uList"></div>
 <div id="uPicked" hidden><button id="uClear">Сбросить</button><button id="uApply"></button></div></dialog>
@@ -2010,7 +2010,7 @@ const upgrader=(()=>{
   $('uChance').classList.toggle('compact',$('uChance').textContent.length>5);
   $('uResult').textContent=waiting(b)?b.name+' · Нет подтверждённой цены':pct?a.emoji+' → '+b.emoji+' '+b.name:'Нет подходящих подарков';
   $('uBalance').textContent='Баланс '+balance+' ⭐';
-  $('uRisk').textContent=waiting(b)?'Для ставки нужны свежая цена и вход через Telegram.':a&&!b?'Нет доступных целей дороже ставки. Проверьте цены в каталоге.':!a?(cash()?'Введите целую сумму от 1 до 10 000 ⭐':'Выберите подарок из инвентаря или ставку с баланса.'):
+  $('uRisk').textContent=waiting(b)?'Для ставки нужны свежая цена и вход через Telegram.':a&&!b?'Нет целей с шансом до 80%. Уменьшите ставку.':!a?(cash()?'Введите целую сумму от 1 до 10 000 ⭐':'Выберите подарок из инвентаря или ставку с баланса.'):
     (cash()?'Ставка списывается при любом результате.':'При успехе все выбранные предметы заменятся одним призом. При проигрыше они сгорят.')+(b?.withdrawOnly?' NFT · рынок '+b.stars+' ⭐ · цель с надбавкой 10% '+b.price+' ⭐ · '+(b.via||'StarPrice')+' · '+stamp(b.at||Date.parse('2026-12-30T04:40:25.819Z')):'');
   go.disabled=working||(!pct&&(cash()||!!a))||(cash()&&a&&a.price>balance);
   go.textContent=waiting(b)?'Ставка недоступна':cash()&&a?(a.price>balance?'Недостаточно звёзд':'Поставить '+a.price+' ⭐'):a?'Улучшить · '+a.price+' ⭐':'Выберите подарок';
@@ -2019,7 +2019,7 @@ const upgrader=(()=>{
  function targets(){
   cancelAnimationFrame(frame);frame=0;
   const a=getSource(),key=to.value;
-  const next=choices.filter(g=>a&&(g.stars??g.price)>a.price).sort((x,y)=>x.price-y.price);
+  const next=choices.filter(g=>a&&(g.stars??g.price)>a.price&&a.price*5<=g.price*4).sort((x,y)=>x.price-y.price);
   const changed=available.length!==next.length||next.some((g,i)=>g!==available[i]);
   if(changed){
    available=next;
@@ -2047,7 +2047,7 @@ const upgrader=(()=>{
  go.onclick=async()=>{
   const a=getSource(),b=getTarget();
   if(!a&&!cash()&&!working){openPicker(true);return}
-  if(working||go.disabled||!a||!b||waiting(b)||a.price>=b.price)return;
+  if(working||go.disabled||!a||!b||waiting(b)||a.price*5>b.price*4)return;
   if(frame){cancelAnimationFrame(frame);frame=0;choose(Number(slide.value));return}
   if(cash()&&a.price>balance)return;
   const previousKey=b.key,previousPrice=b.price;
@@ -2074,7 +2074,7 @@ const upgrader=(()=>{
    message=won?'Получено '+b.name+(b.withdrawOnly?' · Продать или вывести в «Подарках»':''):'Неудача · '+(cash()?'-'+a.price+' ⭐':a.group?'Потеряно предметов: '+a.group.length:a.name+' сгорел');
    lionSound.fx(won?'prize':'miss')
   }catch(err){
-   if(err.message==='PRICE_CHANGED'){message='Цена изменилась. Списания нет. Проверь новый шанс.';await prices()}else message='Проверь историю в профиле и инвентарь перед новой попыткой.';
+   if(err.message==='CHANCE_LIMIT'){message='Шанс выше 80%. Списания нет. Выберите более дорогую цель.'}else if(err.message==='PRICE_CHANGED'){message='Цена изменилась. Списания нет. Проверь новый шанс.';await prices()}else message='Проверь историю в профиле и инвентарь перед новой попыткой.';
    await refreshState()
   }finally{
    working=false;
