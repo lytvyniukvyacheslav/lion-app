@@ -518,6 +518,15 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 #upBox #uLeft em.stack{display:grid;grid-template-columns:repeat(2,20px);gap:1px}
 #upBox #uLeft em.stack img{width:20px;height:20px}
 #uPicker:has(#uPicked:not([hidden])) #uList{max-height:46dvh}
+</style><style>
+#wdDialog{width:min(90vw,360px);border-radius:22px;border:1px solid #6656b4;background:#161d39;color:white;padding:20px;box-shadow:0 14px 60px #05061799}
+#wdDialog::backdrop{background:#030717bb}
+#wdDialog h3{margin:0;font-size:20px}
+#wdDialog p{line-height:1.5;color:#d9e1fa;overflow-wrap:anywhere}
+#wdDialog footer{display:flex;gap:9px}
+#wdDialog button{flex:1;min-height:46px;background:#323e62;border:none;border-radius:14px;color:white;font-weight:700}
+#wdDialog #wdSend{background:linear-gradient(110deg,#7842e6,#3063d9)}
+#wdDialog button:disabled{opacity:.55}
 </style></head>
 <body>
 <div class="app">
@@ -715,6 +724,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 <div id="uRows"></div></details>
 
     <div class="relayerNote">Для выдачи подарка напишите боту <a href="https://t.me/Lion_Relayer" target="_blank">@Lion_Relayer</a></div>
+    <dialog id="wdDialog" aria-labelledby="wdTitle"><h3 id="wdTitle"></h3><p id="wdText" role="status"></p><footer><button id="wdClose">Закрыть</button><button id="wdSend">Отправить</button></footer></dialog>
     <div id="withdrawals"></div>
   </div>
 </section>
@@ -1148,7 +1158,84 @@ $('inventory').onclick=async e=>{const p=e.target.closest('[data-upgrade]'),s=e.
   if(err.message==='PRICE_CHANGED'){await prices();alert('Цена изменилась или устарела. Продажа отменена.')}
   else alert('Проверьте баланс и инвентарь перед повтором.')
  }
-}if(w){if(!confirm('Отправить заявку на вывод этого подарка?'))return;w.disabled=true;try{applyState(await api('withdraw-gift','POST',{id:w.dataset.withdraw}));alert('Заявка отправлена ✅')}catch(err){w.disabled=false;alert('Ошибка вывода: '+err.message)}}};
+}if(w)openWithdrawal(w.dataset.withdraw)
+};
+const wdDialog=$('wdDialog');
+let wdItem='',wdBusy=false;
+const wdErrors={
+ UNAUTHORIZED:'Закройте мини-приложение и откройте его заново в Telegram.',
+ BLOCKED:'Вывод ограничен для этого аккаунта.',
+ WITHDRAW_BLOCKED:'Вывод ограничен для этого аккаунта.',
+ WITHDRAW_DEBT:'Сначала погасите отрицательный баланс.',
+ WITHDRAW_PENDING:'Предыдущая заявка ещё на проверке. Дождитесь её завершения.',
+ WITHDRAW_CONFLICT:'Статус подарка требует проверки. Обратитесь к администратору.',
+ WITHDRAW_INVALID_GIFT:'Не удалось проверить стоимость подарка. Обратитесь к администратору.',
+ BAD_ITEM:'Не удалось проверить номер подарка. Обновите инвентарь.',
+ ITEM_NOT_FOUND:'Подарка уже нет в инвентаре. Проверьте список заявок.',
+ RATE_LIMIT:'Слишком много запросов. Подождите минуту.',
+ WITHDRAW_UNAVAILABLE:'Не удалось подключить Telegram. Заявка не создана. Повторите позже.',
+ WITHDRAW_RETURNED:'Telegram не принял уведомление. Заявка отменена, подарок возвращён в инвентарь.'
+};
+function wdMessage(title,message,canSend=false){
+ $('wdTitle').textContent=title;
+ $('wdText').textContent=message;
+ $('wdClose').textContent=canSend?'Отмена':'Закрыть';
+ $('wdSend').hidden=!canSend;
+ if(!wdDialog.open)wdDialog.showModal();
+}
+function wdStatus(row){
+ if(row.status==='done')return wdMessage('Подарок отправлен','Заявка №'+row.id+' выполнена.');
+ wdMessage('Заявка на проверке','№'+row.id+' · '+row.gift.name+'. Сначала администратор должен обработать эту заявку. Нажмите «Вывести» позже, чтобы обновить статус.');
+}
+async function openWithdrawal(id){
+ if(wdBusy||wdDialog.open)return;
+ const active=withdrawals.find(row=>row.status==='pending');
+ if(active){
+   wdBusy=true;
+   wdMessage('Проверяем статус','Заявка №'+active.id+' · '+active.gift.name);
+   try{
+     const state=await api('state');
+     if(!Array.isArray(state?.withdrawals))throw Error('NO_STATE');
+     applyState(state);
+   }catch{
+     if(wdDialog.open)wdMessage('Статус не обновился','Последняя заявка №'+active.id+' · '+active.gift.name+'. Нажмите «Вывести» позже, чтобы проверить статус.');
+     return;
+   }finally{wdBusy=false}
+   if(!wdDialog.open)return;
+   const current=withdrawals.find(row=>row.status==='pending');
+   if(current)return wdStatus(current);
+ }
+ const gift=inventory.find(g=>g.id===id);
+ if(!gift)return wdMessage('Обновите инвентарь',wdErrors.ITEM_NOT_FOUND);
+ wdItem=id;
+ wdMessage('Вывод подарка','Отправить «'+gift.name+'» на проверку? До решения администратора подарок нельзя продать или использовать в апгрейде.',true);
+}
+$('wdClose').onclick=()=>wdDialog.close();
+wdDialog.oncancel=e=>{if(wdBusy)e.preventDefault()};
+$('wdSend').onclick=async()=>{
+ if(wdBusy||!wdItem||!wdDialog.open||$('wdSend').hidden)return;
+ const id=wdItem;
+ wdBusy=true;
+ $('wdClose').disabled=true;
+ wdMessage('Проверяем заявку','Подождите несколько секунд…');
+ try{
+   let state,reason;
+   try{state=await api('withdraw-gift','POST',{id})}
+   catch(err){reason=err.message}
+   if(!Array.isArray(state?.withdrawals)){
+     try{state=await api('state')}catch(e){reason=reason||e.message}
+   }
+   if(Array.isArray(state?.withdrawals)){
+     applyState(state);
+     const row=withdrawals.find(x=>x.gift?.id===id&&['pending','done'].includes(x.status))||
+       withdrawals.find(x=>x.status==='pending');
+     if(row)return wdStatus(row);
+   }
+   wdMessage('Вывод подарка',wdErrors[reason]||'Не удалось подтвердить статус. Проверьте заявки в инвентаре перед повтором.');
+ }finally{
+   wdItem='';wdBusy=false;$('wdClose').disabled=false;
+ }
+};
 
 function renderRocketRecent(){
   const box=$('rocketRecent');if(!box)return;

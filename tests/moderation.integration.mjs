@@ -87,7 +87,7 @@ for row in sys.stdin:
   await cmd('HSET',u,'inventory',JSON.stringify([gift,{...gift,id:'1123456789abcdef'}]));
   const request=async()=>{await call('withdraw-gift',{id:gift.id});return JSON.parse(await cmd('HGET',u,'withdrawals'))[0].id};
   const id=await request();
-  await call('withdraw-gift',{id:'1123456789abcdef'},409);
+  assert.equal((await call('withdraw-gift',{id:'1123456789abcdef'},409)).error,'WITHDRAW_PENDING');
   await click('wd:review:'+id);
   const confirm=messages.at(-1).reply_markup.inline_keyboard[0][0].callback_data;
   await click('mod:ban:7');
@@ -303,5 +303,21 @@ for row in sys.stdin:
     assert.equal(result.prize.caseId,caseId);
     assert.match(result.prize.key,/^nft-/);
     assert.equal(result.prize.source,'nft-case');
+  }
+
+  { // Simulate Telegram refusing the admin notification, using only the fake DB.
+  await cmd('FLUSHDB');
+  await cmd('HSET',u,'inventory',JSON.stringify([caseGift]));
+  const mock=globalThis.fetch;
+  globalThis.fetch=async(url,opts)=>url.endsWith('/sendMessage')?
+    Response.json({ok:false,description:'test failure'}):mock(url,opts);
+  const fail=await call('withdraw-gift',{id:caseGift.id},503);
+  assert.equal(fail.error,'WITHDRAW_RETURNED');
+  assert.deepEqual(JSON.parse(await cmd('HGET',u,'inventory')),[caseGift]);
+  assert.equal(JSON.parse(await cmd('HGET',u,'withdrawals'))[0].status,'rejected');
+  globalThis.fetch=mock;
+  const retried=await call('withdraw-gift',{id:caseGift.id});
+  assert.equal(retried.withdrawals[0].status,'pending');
+  assert.deepEqual(retried.inventory,[]);
   }
 });

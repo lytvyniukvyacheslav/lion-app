@@ -1045,7 +1045,8 @@ async function handleWebhook(request) {
 }
 
 async function createWithdrawal(user, itemId, request) {
-  await ensureWebhook(request);
+  try { await ensureWebhook(request); }
+  catch { return {error:'UNAVAILABLE'}; }
   const userId = Number(user.id);
   const requestId = randomBytes(6).toString('hex');
   const createdAt = Date.now();
@@ -1140,8 +1141,8 @@ async function createWithdrawal(user, itemId, request) {
     });
   } catch (error) {
     // Return gift if admin notification could not be delivered.
-    await updateWithdrawal(requestId, 'rejected').catch(() => {});
-    throw error;
+    const restored=await updateWithdrawal(requestId,'rejected').catch(()=>null);
+    return {error:restored?.status==='rejected'?'RETURNED':'CHECK_STATUS'};
   }
 
   return req;
@@ -1600,7 +1601,7 @@ async function handleAction(request, action) {
     if (!/^[a-f0-9]{16}$/.test(itemId)) return reply({ error: 'BAD_ITEM' }, 400);
     const req = await createWithdrawal(user, itemId, request);
     if (!req) return reply({ error: 'ITEM_NOT_FOUND' }, 404);
-    if (req.error) return reply({error:'WITHDRAW_'+req.error},409);
+    if (req.error) return reply({error:'WITHDRAW_'+req.error},['UNAVAILABLE','RETURNED','CHECK_STATUS'].includes(req.error)?503:409);
     return reply(await getState(userId));
   }
 
