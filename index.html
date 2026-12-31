@@ -1411,7 +1411,6 @@ function updateRocketButtons(){
 function acceptFlight(data){
  const prev=rocket;
  rocket=data.rocket;
- lionSound.speed(rocket.status==='running'?Math.min(1.36,.88+.12*Math.log2(rocket.current||1)):.88);
  if(prev?.id===rocket.id&&prev.status==='running'&&rocket.status==='crashed')lionSound.fx('miss');
  flightTime=performance.now();flightOnline=true;
  if(rocket.bet&&(!prev||rocket.id!==prev.id||!prev.bet)){
@@ -1544,7 +1543,18 @@ $('premiumSpin').onclick=async()=>{if(busy||pending||premiumBusy||balance<70)ret
 const lionSound=(()=>{
  let ctx,mode='home',source,gain,loading;
  const buffers={};
+ const crashMusic=new Audio();
+ crashMusic.preload='none';
+ crashMusic.loop=true;
+ crashMusic.volume=.32;
+ crashMusic.src='/sounds/superfresh.mp3';
+ function startCrash(){
+  if(mode==='rocket'&&!document.hidden&&crashMusic.paused){
+   crashMusic.play().catch(()=>{}); // Retry on a user gesture if autoplay was blocked.
+  }
+ }
  function play(){
+  if(mode==='rocket'){startCrash();return}
   if(!buffers.music||document.hidden)return;
   const t=ctx.currentTime;
   if(source){
@@ -1555,9 +1565,9 @@ const lionSound=(()=>{
   source=ctx.createBufferSource();gain=ctx.createGain();
   source.buffer=buffers.music;
   source.loop=true;
-  const start=({home:0,rocket:12,arena:12,mines:36,premium:24})[mode]||0;
+  const start=({home:0,arena:12,mines:36,premium:24})[mode]||0;
   source.loopStart=start;source.loopEnd=start+12;
-  source.playbackRate.value=mode==='arena'?1.1:mode==='rocket'?.88:1;
+  source.playbackRate.value=mode==='arena'?1.1:1;
   gain.gain.value=0;gain.gain.setTargetAtTime(start===12?.14:.21,t,.12);
   source.connect(gain).connect(ctx.destination);source.start(t,start)
  }
@@ -1583,22 +1593,28 @@ const lionSound=(()=>{
    if(!source)play()
    }catch{loading=null}
  }
- document.addEventListener('click',()=>{
+ document.addEventListener('click',event=>{
+  if(mode==='rocket'&&!$('gameBack').contains(event.target))startCrash();
   if(!loading||ctx?.state!=='running')unlock()
  },true);
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)ctx?.suspend().catch(()=>{});
-  else if(ctx)unlock()
+  if(document.hidden){crashMusic.pause();ctx?.suspend().catch(()=>{})}
+  else {startCrash();if(ctx)unlock()}
  });
 
  return {
   scene(next){
    if(next===mode)return;
+   if(mode==='rocket'){crashMusic.pause();crashMusic.currentTime=0}
    mode=next;
+   if(mode==='rocket'){
+    source?.stop();source=null;
+    startCrash();
+    return;
+   }
    if(document.hidden){source?.stop();source=null;return}
    play()
   },
-  speed(n){if(source&&mode==='rocket')source.playbackRate.setTargetAtTime(n,ctx.currentTime,.25)},
   neonDrop(empty){
    if(document.hidden||ctx?.state!=='running')return;
    // A soft impact followed by glass-like, inharmonic resonances.
