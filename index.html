@@ -454,14 +454,22 @@ body.game-focus .top{display:none}
 #hub [data-game="openCow"] img{width:92px;right:7%}
 #cowRoom{display:none;text-align:center}
 #games.focus-cow #cowRoom{display:block}
-#cowField{position:relative;overflow:hidden;border-radius:24px;background:radial-gradient(circle at 82% 18%,#fff7b7 0 7%,transparent 7.5%),radial-gradient(ellipse 85% 48% at 20% 104%,#62bc80 99%,transparent),radial-gradient(ellipse 80% 59% at 92% 100%,#399578 99%,transparent),linear-gradient(#579bd9,#c5f2ff);padding:14px}
-#cowField img{display:block;width:42%;max-width:155px;margin:15px auto;filter:drop-shadow(0 9px 3px #13545b50)}
-#cowScore{display:flex;justify-content:space-between;font-weight:800;background:#122b46b0;padding:9px 13px;border-radius:15px}
-#cowTrack{height:36px;position:relative;background:#173147;border:4px solid #173147;border-radius:18px;margin:18px 4px 8px}
-#cowZone{position:absolute;top:0;height:100%;background:repeating-linear-gradient(120deg,#55dc97 0 6px,#86ffc1 6px 12px);border-radius:12px}
-#cowPin{position:absolute;top:-6px;height:40px;width:8px;background:white;box-shadow:0 0 0 2px #173147,0 3px 8px #0007;border-radius:5px;transform:translateX(-50%)}
-#cowMilk{height:12px;border-radius:9px;background:#0c493f70;overflow:hidden;margin:6px 0}
-#cowMilk div{background:white;height:100%;transition:width .2s}
+#cowField{position:relative;overflow:hidden;border-radius:22px;background:#253147;height:clamp(245px,41vh,370px);border:1px solid #405370}
+#cowScore{display:flex;justify-content:space-between;padding:10px;font-weight:800}
+#cowRoad{position:absolute;inset:0;display:flex;transition:transform .35s ease-in-out}
+.cowLane{position:relative;flex:0 0 25%;box-sizing:border-box;background:linear-gradient(90deg,#161f3244,transparent 48%,#161f3244)}
+.cowLane:before{content:"";position:absolute;left:0;top:0;height:100%;width:2px;background:repeating-linear-gradient(#ffffff55 0 13px,transparent 13px 28px)}
+.cowLane:first-child,.cowLane:last-child{background:repeating-linear-gradient(45deg,#207361,#207361 15px,#237c69 15px,#237c69 30px)}
+.cowLane b,.cowLane small{position:absolute;left:50%;transform:translateX(-50%);bottom:6%;padding:5px;border-radius:9px;background:#0d1427da;color:#ffdc87;font:800 13px system-ui;white-space:nowrap}
+.cowLane small{bottom:auto;top:5%;color:#fff}
+.cowLane.safe b{background:#94f4cd;color:#133748}
+.cowLane.safe:after{content:"✓";position:absolute;top:26%;left:40%;color:#94f4cd;font-weight:bold}
+.cowLane i{position:absolute;left:22%;width:56%;height:27%;border-radius:32% 32% 22% 22%;background:var(--paint);box-shadow:inset 0 0 0 3px #0003,0 6px 9px #0005;top:0}
+.cowLane i:before{content:"";position:absolute;inset:16% 9% 24%;background:linear-gradient(#15233a 20%,var(--paint) 21% 66%,#263959 67%);border-radius:22%;border:2px solid #172039}
+.cowLane i:after{content:"";position:absolute;bottom:5%;left:10%;width:80%;height:7%;background:linear-gradient(90deg,#fff9b4 25%,transparent 25% 75%,#fff9b4 75%);border-radius:5px}
+#cowRunner{position:absolute;width:18%;left:3.5%;top:50%;translate:0 -50%;transition:left .35s linear;filter:drop-shadow(0 4px 3px #0006)}
+#cowRunner.hit{filter:grayscale(1);rotate:-35deg}
+#cowRoom #cowTap{width:100%;touch-action:manipulation}
 #cowTip{min-height:48px;margin:14px 0;font-size:16px}
 #cowTake{width:100%;padding:14px;background:#204654;color:white;border-radius:16px;margin-top:10px;font-weight:800}
 #cowRoom button:disabled{opacity:.5}
@@ -567,7 +575,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 <button type="button" data-game="openArena" style="--glow:#804698">Lion Arena<span>↗</span><img src="nft/heroic-helmet.webp" alt=""></button>
 <button type="button" data-game="openRocket" style="--glow:#245ab2">Ракета<span>↗</span><img src="nft/stellar-rocket.webp" alt=""></button>
 <button type="button" data-game="openMines" style="--glow:#914358">Мины<span>↗</span><img src="nft/ion-gem.webp" alt=""></button>
-<button type="button" data-game="openCow" style="--glow:#309a87">Коровка<span>На реакцию ↗</span><img src="cow.svg" alt=""></button>
+<button type="button" data-game="openCow" style="--glow:#309a87">Коровка<span>Перейти дорогу ↗</span><img src="cow.svg" alt=""></button>
 </div>
 
 </section>
@@ -576,16 +584,12 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
   <div class="gameFocusBar" id="gameFocusBar"><button class="gameFocusBack" id="gameBack">‹ Назад</button><div class="gameFocusTitle" id="gameFocusTitle">Игра</div></div>
 <button hidden id="openCow"></button>
 <div id="cowRoom">
- <div id="cowField">
-  <div id="cowScore"><span id="cowPoints"></span><span id="cowBest"></span></div>
-  <img src="cow.svg" alt="Коровка">
-  <div id="cowMilk"><div></div></div>
-  <div id="cowTrack"><div id="cowZone"></div><div id="cowPin"></div></div>
- </div>
+ <div id="cowScore"><span id="cowPoints"></span><span id="cowBest"></span></div>
+ <div id="cowField"><div id="cowRoad"></div><img id="cowRunner" src="cow.svg" alt="Коровка"></div>
  <div id="cowTip" role="status"></div>
  <button id="cowTap" class="primary"></button>
  <button id="cowTake">Забрать очки</button>
- <p>10 попаданий наполняют бидон. Промах обнуляет очки раунда. Игра без ставок, очки не меняются на ⭐.</p>
+ <p>Нажимай «Шаг», когда следующая полоса свободна. Машина сбивает коровку — очки раунда сгорают. Можно забрать их после любого перехода. Без ставок и выплат в ⭐.</p>
 </div>
 <div id="caseRoom">
 <button id="openCases" hidden></button>
@@ -2453,60 +2457,79 @@ const lionArena=(()=>{
 })();
 
 const cowGame=(()=>{
- let hits=0,best=0,playing=false,frame,start,left,width,pos;
- try{best=Number(localStorage.getItem('cowBest'))||0}catch{}
- function stop(){playing=false;cancelAnimationFrame(frame)}
- function draw(){
-   $('cowPoints').textContent=hits*100+' очков';
+ const road=$('cowRoad'),runner=$('cowRunner'),tap=$('cowTap'),take=$('cowTake');
+ const points=[100,120,150,185,230,290,370,480,640,850,1000];
+ let best=0,step,phase,frame,cars,started,moveAt,offset;
+ try{best=Number(localStorage.getItem('roadBest'))||0}catch{}
+ function stop(){cancelAnimationFrame(frame);phase='off'}
+ function display(message){
+   $('cowTip').textContent=message;
+   $('cowPoints').textContent=(phase==='lost'?0:points[step])+' очков';
    $('cowBest').textContent='Рекорд '+best;
-   $('cowMilk').firstElementChild.style.width=hits*10+'%';
-   $('cowTap').textContent=playing?'Собрать молоко':'Начать';
-   $('cowTake').disabled=!playing||!hits
- }
- function move(){
-   const phase=(performance.now()-start)/(1400-hits*75)%2;
-   pos=100*(1-Math.abs(phase-1));
-   $('cowPin').style.left=pos+'%';
-   frame=requestAnimationFrame(move)
- }
- function target(){
-   width=34-hits*2;
-   left=12+Math.random()*(76-width);
-   Object.assign($('cowZone').style,{left:left+'%',width:width+'%'});
-   start=performance.now();
-   cancelAnimationFrame(frame);move()
+   tap.disabled=phase==='moving';
+   tap.textContent=phase==='ready'||phase==='moving'?'Шаг →':'Ещё раз';
+   take.disabled=phase!=='ready'||!step;
+   take.textContent=take.disabled?'Забрать очки':'Забрать '+points[step]+' очков'
  }
  function bank(){
-   if(!playing||!hits)return;
-   stop();best=Math.max(best,hits*100);
-   try{localStorage.setItem('cowBest',best)}catch{}
-   $('cowTip').textContent=(hits===10?'Полный бидон! ':'')+'Забрано '+hits*100+' очков.';
-   lionSound.fx('prize');draw()
+   best=Math.max(best,points[step]);
+   try{localStorage.setItem('roadBest',best)}catch{}
+   phase='won';lionSound.fx('prize');
+   display((step===10?'Финиш! ':'')+'Забрано '+points[step]+' очков.')
  }
- $('cowTake').onclick=bank;
- $('cowTap').onclick=()=>{
-   if(!playing){
-     playing=true;hits=0;target();
-     $('cowTip').textContent='Нажми, когда полоска в зелёной зоне.'
-   }else if(pos>=left&&pos<=left+width){
-     hits++;
-     if(hits===10)return bank();
-     lionSound.fx('tile');
-     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('cowField').querySelector('img').animate([{transform:'translateY(0)'},{transform:'translateY(-16px) rotate(7deg)'},{transform:'translateY(0)'}],310);
-     $('cowTip').textContent='Попадание! '+hits+' из 10. Продолжай или забери очки.';
-     target()
-   }else{
-     stop();hits=0;lionSound.fx('miss');$('cowTip').textContent='Мимо! Молоко пролилось. Попробуй ещё раз.'
+ function position(car,t){
+   return ((t-started+car.delay)%car.period/car.period)*140-20
+ }
+ function tick(now){
+   const t=Math.max(started,now);
+   for(const car of cars){
+     if(car.lane<=step)continue;
+     car.el.style.transform='translateY('+((position(car,t)-13.5)*100/27)+'%)'
    }
-   draw()
+   if(phase==='moving'&&t>=moveAt+350){
+     const car=cars[step];
+     if(car&&Math.abs(position(car,moveAt+350)-50)<24){
+       phase='lost';runner.classList.add('hit');lionSound.fx('miss');
+       display('Машина! Очки раунда сгорели.');return
+     }
+     step++;
+     if(car)car.el.hidden=true;
+     road.children[step].classList.add('safe');
+     if(step===10){bank();return}
+     lionSound.fx('tile');phase='ready';
+     display('Полоса '+step+' из 10. Дальше или забрать очки?')
+   }
+   frame=requestAnimationFrame(tick)
+ }
+ function reset(){
+   stop();step=0;phase='ready';started=performance.now();cars=[];
+   road.replaceChildren();runner.classList.remove('hit');
+   road.style.transform='none';runner.style.left='3.5%';
+   points.forEach((p,i)=>{
+     const lane=document.createElement('div');lane.className='cowLane';
+     lane.innerHTML='<small>'+(!i?'Старт':i===10?'Финиш':p+' оч.')+'</small><b>×'+(p/100).toFixed(2).replace('.',',')+'</b>';
+     road.append(lane);
+     if(i&&i<10){
+       const el=document.createElement('i');
+       el.style.setProperty('--paint',['#ff795f','#52bdff','#ffbf45','#ac90ff'][i%4]);
+       lane.prepend(el);
+       cars.push({el,lane:i,period:3000-i*145,delay:Math.random()*1500})
+     }
+   });
+   display('Дождись просвета и сделай шаг вправо.');tick(started)
+ }
+ take.onclick=()=>{if(phase==='ready'&&step){cancelAnimationFrame(frame);bank()}};
+ tap.onclick=()=>{
+   if(phase==='lost'||phase==='won')return reset();
+   if(phase!=='ready')return;
+   phase='moving';moveAt=performance.now();
+   offset=Math.min(7,step);
+   road.style.transform='translateX(-'+offset*25+'%)';
+   runner.style.left=(3.5+25*(step+1-offset))+'%';
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)runner.animate([{transform:'translateY(0)'},{transform:'translateY(-16px)'},{transform:'translateY(0)'}],350);
+   display('Переход…')
  };
- $('openCow').onclick=()=>{
-   enterGameFocus('cow','Коровка');stop();hits=0;
-   Object.assign($('cowZone').style,{left:'33%',width:'34%'});
-   $('cowPin').style.left='12%';
-   $('cowTip').textContent='Останови белую полоску в зелёной зоне, чтобы собрать молоко.';
-   draw()
- };
+ $('openCow').onclick=()=>{enterGameFocus('cow','Коровка');reset()};
  return {stop}
 })();
 function exitGameFocus(){cowGame.stop();lionSound.scene("home");lionArena.stop();
