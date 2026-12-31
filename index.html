@@ -1427,6 +1427,7 @@ function updateRocketButtons(){
 function acceptFlight(data){
  const prev=rocket;
  rocket=data.rocket;
+ lionSound.flight(rocket.status==='running'&&inFlightRoom(),rocket.current);
  if(prev?.id===rocket.id&&prev.status==='running'&&rocket.status==='crashed')lionSound.fx('miss');
  flightTime=performance.now();flightOnline=true;
  if(rocket.bet&&(!prev||rocket.id!==prev.id||!prev.bet)){
@@ -1450,7 +1451,7 @@ setInterval(()=>{
  }
 },100);
 function stopFlight(){
- flightSeq++;clearTimeout(rocketTimer);flightOnline=false;
+ lionSound.flight(false);flightSeq++;clearTimeout(rocketTimer);flightOnline=false;
 }
 async function pollRocket(){
  clearTimeout(rocketTimer);
@@ -1460,7 +1461,7 @@ async function pollRocket(){
    const data=await api('rocket-status');
    if(seq!==flightSeq)return;
    acceptFlight(data);
- }catch(e){if(seq===flightSeq){flightOnline=false;updateRocketButtons()}}
+ }catch(e){if(seq===flightSeq){lionSound.flight(false);flightOnline=false;updateRocketButtons()}}
  if(seq===flightSeq&&inFlightRoom())rocketTimer=setTimeout(pollRocket,!flightOnline?1500:rocket?.status==='running'?350:480);
 }
 async function flightAction(kind){
@@ -1559,8 +1560,42 @@ $('premiumSpin').onclick=async()=>{if(busy||pending||premiumBusy||balance<70)ret
 const lionSound=(()=>{
  let ctx,mode='home',source,gain,loading;
  const buffers={};
+ let engine;
+ function stopEngine(){
+  if(!engine)return;
+  const t=ctx.currentTime;
+  engine.volume.gain.cancelScheduledValues(t);
+  engine.volume.gain.setTargetAtTime(0,t,.025);
+  engine.jet.stop(t+.15);
+  engine=null
+ }
+ function flight(active,mult){
+  if(mode!=='rocket')return;
+  const running=active&&!document.hidden;
+  const power=running?Math.min(4,Math.log2(Math.max(1,Number(mult)||1))):0;
+  if(source)source.playbackRate.setTargetAtTime(.88+.12*power,ctx.currentTime,.25);
+  if(!running)return stopEngine();
+  if(ctx?.state!=='running')return;
+  const t=ctx.currentTime;
+  if(!engine){
+   if(!buffers.noise){
+    buffers.noise=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
+    const samples=buffers.noise.getChannelData(0);
+    for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
+   }
+   const jet=ctx.createBufferSource(),thrust=ctx.createBiquadFilter(),volume=ctx.createGain();
+   jet.buffer=buffers.noise;jet.loop=true;
+   thrust.type='lowpass';thrust.frequency.value=580;
+   volume.gain.value=0;
+   volume.gain.linearRampToValueAtTime(.21,t+.06);
+   volume.gain.setTargetAtTime(.105,t+.06,.14);
+   jet.connect(thrust).connect(volume).connect(ctx.destination);
+   jet.start(t);
+   engine={jet,thrust,volume}
+  }
+  engine.thrust.frequency.setTargetAtTime(310+150*power,t,.18)
+ }
  function play(){
-  if(mode==='rocket')return;
   if(!buffers.music||document.hidden)return;
   const t=ctx.currentTime;
   if(source){
@@ -1571,9 +1606,9 @@ const lionSound=(()=>{
   source=ctx.createBufferSource();gain=ctx.createGain();
   source.buffer=buffers.music;
   source.loop=true;
-  const start=({home:0,arena:12,mines:36,premium:24})[mode]||0;
+  const start=({home:0,rocket:12,arena:12,mines:36,premium:24})[mode]||0;
   source.loopStart=start;source.loopEnd=start+12;
-  source.playbackRate.value=mode==='arena'?1.1:1;
+  source.playbackRate.value=mode==='arena'?1.1:mode==='rocket'?.88:1;
   gain.gain.value=0;gain.gain.setTargetAtTime(start===12?.14:.21,t,.12);
   source.connect(gain).connect(ctx.destination);source.start(t,start)
  }
@@ -1596,22 +1631,24 @@ const lionSound=(()=>{
     buffers[key]=buf
    }));
    await loading;
-   if(!source)play()
+   if(!source)play();
+   if(flightOnline&&rocket)flight(rocket.status==='running'&&inFlightRoom(),rocket.current)
    }catch{loading=null}
  }
  document.addEventListener('click',()=>{
   if(!loading||ctx?.state!=='running')unlock()
  },true);
  document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){ctx?.suspend().catch(()=>{})}
+  if(document.hidden){stopEngine();ctx?.suspend().catch(()=>{})}
   else if(ctx)unlock()
  });
 
  return {
+  flight,
   scene(next){
    if(next===mode)return;
-   mode=next;
-   if(mode==='rocket'||document.hidden){source?.stop();source=null;return}
+   stopEngine();mode=next;
+   if(document.hidden){source?.stop();source=null;return}
    play()
   },
   neonDrop(empty){
