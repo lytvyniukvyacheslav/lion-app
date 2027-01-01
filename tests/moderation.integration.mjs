@@ -426,6 +426,18 @@ for row in sys.stdin:
   const adminUser=JSON.stringify({id:42});
   const adminHash=createHmac('sha256',key).update('auth_date='+auth_date+'\nuser='+adminUser).digest('hex');
   const adminAuth='tma '+new URLSearchParams({user:adminUser,auth_date,hash:adminHash});
+  {
+  assert.equal((await call('admin-rtp',{game:'all',value:20},403)).error,'FORBIDDEN');
+  await call('admin-rtp',{game:'all',value:30},400,adminAuth);
+  const high=await call('admin-rtp',{game:'all',value:20},200,adminAuth);
+  assert.deepEqual(Object.values(high.rates),Array(6).fill(20));
+  const low=await call('admin-rtp',{game:'cases',value:-10},200,adminAuth);
+  assert.equal(low.rates.cases,-10);
+  assert.equal(low.rates.plinko,20);
+  await call('open-case',{},409);
+  await call('admin-rtp',{game:'all',value:0},200,adminAuth);
+    await cmd('DEL','lion:rate:admin:42');
+  }
   const code='TEN_MILLION_TEST';
   for(const reward of [0,1.5,10000001]){
     assert.equal((await call('admin-create-promo',{code,reward},400,adminAuth)).error,'BAD_PROMO_REWARD');

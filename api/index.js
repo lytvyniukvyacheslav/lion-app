@@ -1,3 +1,4 @@
+import {adjust,settings,levels,games} from '../lib/rtp.js';
 import {nftStake,takeStake} from '../lib/nft-stake.js';
 import {playPlinko} from '../lib/plinko.js';
 import {catalog} from '../lib/gift-catalog.js';
@@ -248,10 +249,10 @@ function secureRandom() {
   return n / 281474976710656; // 2^48
 }
 
-function pickPrize() {
+function pickPrize(pct) {
   const r = secureRandom() * 100;
   let sum = 0;
-  for (const prize of PRIZES) {
+  for (const prize of adjust(PRIZES,pct)) {
     sum += prize.chance;
     if (r < sum) {
       return {
@@ -388,10 +389,10 @@ function oraclePool(base){
 }
 const ORACLE_PRIZES=oraclePool(PREMIUM_PRIZES);
 
-function pickPremiumPrize(pool=PREMIUM_PRIZES,source='premium-roulette') {
+function pickPremiumPrize(pool=PREMIUM_PRIZES,source='premium-roulette',pct) {
   const r = secureRandom() * 100;
   let sum = 0;
-  for (const prize of pool) {
+  for (const prize of adjust(pool,pct)) {
     sum += prize.chance;
     if (r < sum) {
       return {
@@ -410,7 +411,7 @@ function pickPremiumPrize(pool=PREMIUM_PRIZES,source='premium-roulette') {
   return { id: null, slot: 3, key: 'premium-zero', name: 'Ничего', price: 0, emoji: 'ZERO', nothing: true, source: 'premium-roulette' };
 }
 
-function minesMultiplier(mineCount, openedCount) {
+function minesMultiplier(mineCount, openedCount,rate=0) {
   mineCount = Number(mineCount);
   openedCount = Number(openedCount);
   if (!Number.isInteger(mineCount) || mineCount < 1 || mineCount > 8 || openedCount <= 0) return 1;
@@ -418,7 +419,7 @@ function minesMultiplier(mineCount, openedCount) {
   for (let i = 0; i < openedCount; i++) {
     mult *= (MINES_CELLS - i) / (MINES_CELLS - mineCount - i);
   }
-  return Math.floor(mult * 100) / 100;
+  return Math.floor(mult * (100+rate)) / 100;
 }
 
 function generateMinePositions(mineCount) {
@@ -440,7 +441,7 @@ function safeMines(round) {
     mineCount: Number(round.mineCount || 1),
     opened,
     status: String(round.status || 'running'),
-    multiplier: minesMultiplier(round.mineCount, opened.length),
+    rate:round.rate||0, multiplier: minesMultiplier(round.mineCount, opened.length,round.rate),
   };
   if (out.status === 'lost') {
     out.hit = Number(round.hit);
@@ -453,7 +454,7 @@ function safeMines(round) {
   return out;
 }
 
-async function minesStart(userId, bet, mineCount, refs) {
+async function minesStart(userId, bet, mineCount, refs,rate) {
   const nft=nftStake(refs,bet);
   if(nft.error)return nft;
   bet = Number(bet);
@@ -465,7 +466,7 @@ async function minesStart(userId, bet, mineCount, refs) {
     bet,
     mineCount,
     stakeName:nft.name,
-    minePositions: generateMinePositions(mineCount),
+    rate, minePositions: generateMinePositions(mineCount),
     opened: [],
     status: 'running',
     startedAt: Date.now(),
@@ -556,7 +557,7 @@ async function minesCashout(userId, roundId) {
     for i=0,opened-1 do
       mult = mult * ((9-i) / (9-tonumber(r.mineCount)-i))
     end
-    mult = math.floor(mult * 100) / 100
+    mult = math.floor(mult * (100+(r.rate or 0))) / 100
     local payout = math.floor(tonumber(r.bet) * mult)
     change(KEYS[1], payout, 'minesWin')
     r.status = 'cashedout'
@@ -584,11 +585,12 @@ async function minesCashout(userId, roundId) {
   return result;
 }
 
-function generateCrashAt() {
+function generateCrashAt(pct=0) {
   const u = secureRandom();
-  if (u < 0.08) return 1.0; // instant crash is possible
-  const v = (u - 0.08) / 0.92;
-  const raw = 0.97 / Math.max(0.000001, 1 - v);
+  const instant=pct?Math.max(0,1-.92*(1+pct/100)):.08;
+  if (u < instant) return 1.0; // instant crash is possible
+  const v = (u - instant) / (1-instant);
+  const raw = 0.97 * Math.max(1,.92*(1+pct/100)) / Math.max(0.000001, 1 - v);
   return Math.min(100, Math.max(1.01, Math.floor(raw * 100) / 100));
 }
 
@@ -653,7 +655,7 @@ async function getState(userId) {
   try { betHistory = betHistoryRaw ? JSON.parse(betHistoryRaw) : []; } catch {}
   try { mines = minesRaw ? JSON.parse(minesRaw) : null; } catch {}
   return {
-    upgradeLog: JSON.parse(upgradeRaw || '[]'), nftEnabled,
+    rates:await readRates(), upgradeLog: JSON.parse(upgradeRaw || '[]'), nftEnabled,
     balance: Number(balance || 0),
     opened: Number(opened || 0),
     sold: Number(sold || 0),
@@ -1395,6 +1397,8 @@ async function activatePromo(userId, rawCode) {
   return { code, reward: Number(result.reward || 0), balance: Number(result.balance || 0) };
 }
 
+const ratesKey='lion:rtp:v1';
+async function readRates(){return settings(await redis(['GET',ratesKey]))}
 async function handleAction(request, action) {
   const user = authUser(request);
   const userId = Number(user.id);
@@ -1408,16 +1412,32 @@ async function handleAction(request, action) {
   const denied = await moderation.check(userId,bucket,read ? 120 : bucket === 'admin' ? 10 : 40);
   if (denied) return reply({error:denied},denied==='BLOCKED'?403:429);
 
+  if(action==='admin-rtp'){
+    const {game,value}=await readObject(request);
+    if(!levels.includes(value)||!(game==='all'||games.includes(game)))return reply({error:'BAD_RATE'},400);
+    const keys=game==='all'?games:[game];
+    const raw=await redis(['EVAL',`
+      local r=cjson.decode(redis.call('GET',KEYS[1]) or '{}')
+      for i=2,#ARGV do r[ARGV[i]]=tonumber(ARGV[1]) end
+      local out=cjson.encode(r)
+      redis.call('SET',KEYS[1],out)
+      return out`,1,ratesKey,value,...keys]);
+    return reply({rates:settings(raw)});
+  }
+  const mode=({'open-case':'cases','triple-case':'cases','premium-roulette':'cases','oracle-case':'cases','nft-case':'cases','upgrade-gift':'upgrade','mines-start':'mines',plinko:'plinko'})[action];
+  const rates=mode||action.startsWith('rocket-')||action.includes('arena')||action==='state'?await readRates():{};
+  if(mode&&Number(request.headers.get('x-lion-rate')||0)!==rates[mode])
+    return reply({error:'Условия изменились. Обновите игру.',rates},409);
   if (['arena-status','arena-join','admin-arena-fund'].includes(action)) {
-    const result=await sharedArena(redis,user,action.split('-').pop(),read?{}:await readObject(request),userId===ADMIN_TELEGRAM_ID);
+    const result=await sharedArena(redis,user,action.split('-').pop(),read?{}:await readObject(request),userId===ADMIN_TELEGRAM_ID,rates.arena);
     return reply(result,result.error?409:200);
   }
 
   if (action === 'state') {
-    if (await redis(['EXISTS','lion:arena:v1:room'])) await sharedArena(redis,user,'status');
+    if (await redis(['EXISTS','lion:arena:v1:room'])) await sharedArena(redis,user,'status',{},false,rates.arena);
     // A returning bettor may have reached an automatic exit with the app closed.
     if (await redis(['HEXISTS','lion:flight:v1:seats',userKey(userId)])) {
-      await sharedRocket(redis,user,'status',{},ROCKET_GROWTH,generateCrashAt());
+      await sharedRocket(redis,user,'status',{},ROCKET_GROWTH,generateCrashAt(rates.rocket),rates.rocket);
     }
     if (userId === ADMIN_TELEGRAM_ID && process.env.VERCEL_ENV === 'production') {
       await ensureWebhook(request).catch(() => console.error('Admin webhook setup failed'));
@@ -1428,7 +1448,7 @@ async function handleAction(request, action) {
   }
 
   if(action==='plinko'){
-    const result=await playPlinko(redis,userKey(userId),await readObject(request));
+    const result=await playPlinko(redis,userKey(userId),await readObject(request),rates.plinko);
     return reply(result,result.error==='INSUFFICIENT_BALANCE'?402:result.error?400:200);
   }
 
@@ -1577,7 +1597,7 @@ async function handleAction(request, action) {
     if(total!==cost)return reply({error:'CASE_PRICE_CHANGED'},409);
     const pool=entry?casePool(entry):kind==='oracle-case'?ORACLE_PRIZES:PREMIUM_PRIZES;
     const prizes=Array.from({length:3},()=>{
-      const prize=base?pickPrize():pickPremiumPrize(pool,kind);
+      const prize=base?pickPrize(rates.cases):pickPremiumPrize(pool,kind,rates.cases);
       if(entry)prize.caseId=entry.id;
       return prize;
     });
@@ -1604,7 +1624,7 @@ async function handleAction(request, action) {
   }
 
   if (action === 'open-case') {
-    const prize = pickPrize();
+    const prize = pickPrize(rates.cases);
     const prizeJson = JSON.stringify(prize);
     const script = ledger + `
       local bal = tonumber(redis.call('HGET', KEYS[1], 'balance') or '0')
@@ -1721,7 +1741,7 @@ async function handleAction(request, action) {
   }
 
   if (action === 'upgrade-gift') {
-    const result=await upgrade(redis,userKey(userId),await readObject(request));
+    const result=await upgrade(redis,userKey(userId),await readObject(request),rates.upgrade);
     if(typeof result==='string')return reply({error:result==='INVALID'?'UPGRADE_UNAVAILABLE':result},409);
     return reply({...await getState(userId),upgrade:result});
   }
@@ -1837,7 +1857,7 @@ async function handleAction(request, action) {
     const entry=nft?[...nftCases,...binaryCases].find(c=>c.id===order.caseId):null;
     if(nft&&(!entry||order.cost!==entry.cost))return reply({error:'CASE_PRICE_CHANGED'},409);
     const cost=nft?entry.cost:PREMIUM_ROULETTE_COST;
-    const prize=pickPremiumPrize(nft?casePool(entry):action==='oracle-case'?ORACLE_PRIZES:PREMIUM_PRIZES,action);
+    const prize=pickPremiumPrize(nft?casePool(entry):action==='oracle-case'?ORACLE_PRIZES:PREMIUM_PRIZES,action,rates.cases);
     if(nft)prize.caseId=entry.id;
     if(nft && !prize.withdrawOnly && !(prize.key==='trophy'&&entry.gifts?.some(([slug])=>slug==='trophy')) && !(entry.oneIn && (prize.key==='none'||(entry.id==='cup'&&prize.key==='trophy'))))return reply({error:'UNAVAILABLE'},503);
     const prizeJson = JSON.stringify(prize);
@@ -1866,7 +1886,7 @@ async function handleAction(request, action) {
   if (action === 'mines-start') {
     if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
     const body = await readObject(request);
-    const result = await minesStart(userId, Number(body.bet), 1,body.stakeGift);
+    const result = await minesStart(userId, Number(body.bet), 1,body.stakeGift,rates.mines);
     if (result.error === 'BAD_BET' || result.error === 'BAD_MINES') return reply({ error: result.error }, 400);
     if (result.error === 'INSUFFICIENT_BALANCE') return reply({ error: result.error, balance: result.balance }, 402);
     if (result.error) return reply({ error: result.error }, 409);
@@ -1900,7 +1920,7 @@ async function handleAction(request, action) {
     if(kind!=='status' && (typeof body.roundId!=='string'||!/^[a-f0-9]{16}$/.test(body.roundId))){
       return reply({error:'ROUND_MISMATCH'},409);
     }
-    const result=await sharedRocket(redis,user,kind,body,ROCKET_GROWTH,generateCrashAt());
+    const result=await sharedRocket(redis,user,kind,body,ROCKET_GROWTH,generateCrashAt(rates.rocket),rates.rocket);
     // Allow a pre-upgrade personal flight to finish, never create a new personal round.
     if(kind==='cashout' && result.error==='ROUND_MISMATCH'){
       const legacy=await rocketCashout(userId,body.roundId);
