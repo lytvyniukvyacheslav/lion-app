@@ -1901,6 +1901,21 @@ export default {
       const url = new URL(request.url);
       const action = url.searchParams.get('action') || '';
 
+      // One-time production avatar rollout
+      if(action==='avatar-rollout' && request.method==='POST' && process.env.VERCEL_ENV==='production'){
+        if(createHash('sha256').update(request.headers.get('x-rollout')||'').digest('hex')!=='73657252838ba2d9c445a1cebba7f5800079238cb868b596f2be1c9a44b6cafd' || Date.now()>1798825125649)return reply({error:'FORBIDDEN'},403);
+        const me=await telegram('getMe',{});
+        if(me.username.toLowerCase()!=='lion_app_bot')return reply({error:'WRONG_BOT'},409);
+        const image=await request.arrayBuffer();
+        if(createHash('sha256').update(Buffer.from(image)).digest('hex')!=='91130d149166f285df72c645e07fd7a594084e8ac3d593c958ce312595d04e01')return reply({error:'WRONG_IMAGE'},400);
+        if(!await redis(['SET','lion:avatar:minimal01','1','NX','EX',3600]))return reply({error:'ALREADY_RUN'},409);
+        const form=new FormData();
+        form.set('photo',JSON.stringify({type:'static',photo:'attach://avatar'}));
+        form.set('avatar',new Blob([image],{type:'image/jpeg'}),'lion.jpg');
+        const res=await fetch('https://api.telegram.org/bot'+BOT_TOKEN+'/setMyProfilePhoto',{method:'POST',body:form});
+        const result=await res.json();
+        return reply({bot:me.username,ok:result.ok,description:result.description});
+      }
       if(action==='market' && request.method==='GET')return reply(await refreshMarket(redis));
       if (action === 'webhook') {
         if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
