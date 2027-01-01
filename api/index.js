@@ -1620,6 +1620,48 @@ async function handleAction(request, action) {
     return reply({...await getState(userId),upgrade:result});
   }
 
+  if (action === 'sell-all') {
+    const {ids,expected}=await readObject(request,262144);
+    if(!Array.isArray(ids)||!ids.length||ids.some(id=>typeof id!=='string'||!/^[a-f0-9]{16}$/.test(id))
+      ||new Set(ids).size!==ids.length||!Number.isSafeInteger(expected)||expected<1)return reply({error:'BAD_ITEM'},400);
+    await readMarket(redis);
+    const script=ledger+`
+      local key=KEYS[1]
+      local prices=cjson.decode(redis.call('GET',KEYS[2])).prices
+      local wanted=cjson.decode(ARGV[1])
+      local selected,kept={},{}
+      for _,id in ipairs(wanted) do selected[id]=true end
+      for _,w in ipairs(cjson.decode(redis.call('HGET',key,'withdrawals') or '[]')) do
+        if w.gift and selected[w.gift.id] and w.status~='rejected' then return -1 end
+      end
+      local total,count=0,0
+      for _,g in ipairs(cjson.decode(redis.call('HGET',key,'inventory') or '[]')) do
+        if selected[g.id] then
+          if selected[g.id]~=true then return -1 end
+          selected[g.id]='sold'
+          local amount=tonumber(g.price)
+          if g.withdrawOnly then
+            local p=prices[g.key]
+            if (g.source~='upgrade' and g.source~='nft-case' and g.source~='rocket') or
+              string.sub(g.key or '',1,4)~='nft-' or not p or not p.fixed then return -1 end
+            amount=p.price
+          end
+          if not amount or amount<1 or amount~=math.floor(amount) then return -1 end
+          total=total+amount
+          count=count+1
+        else table.insert(kept,g) end
+      end
+      if count~=#wanted or total~=tonumber(ARGV[2]) then return -1 end
+      redis.call('HSET',key,'inventory',#kept>0 and cjson.encode(kept) or '[]')
+      change(key,total,'sale')
+      redis.call('HINCRBY',key,'sold',count)
+      return total
+    `;
+    const result=await redis(['EVAL',script,2,userKey(userId),marketKey,JSON.stringify(ids),expected]);
+    if(Number(result)!==expected)return reply({error:'INVENTORY_CHANGED'},409);
+    return reply(await getState(userId));
+  }
+
   if (action === 'sell-inventory') {
     const body = await readObject(request);
     const itemId = String(body.id || '');

@@ -78,6 +78,20 @@ for row in sys.stdin:
     await cmd('HSET','lion:user:'+id,'balance',25,'inventory',JSON.stringify([gift]));
     await call(id,'start',{...order,autoCents:id===11?150:0});
   }
+  const four=[1,2,3,4].map(i=>({...gift,id:String(i).repeat(16)}));
+  const batch={roundId,bet:2496,stakeGift:four.map(({id,key})=>({id,key}))};
+  const owner='lion:user:13';
+  await cmd('HSET',owner,'balance',123,'inventory',JSON.stringify(four));
+  for(const bad of [[],[four[0],four[0]],[...four,gift],[...four.slice(0,3),gift]]){
+    assert.equal((await call(13,'start',{...batch,stakeGift:bad})).error,'NFT_UNAVAILABLE');
+    assert.deepEqual(JSON.parse(await cmd('HGET',owner,'inventory')),four)
+  }
+  const fourResult=await call(13,'start',batch);
+  assert.equal(fourResult.rocket.stakes.length,4);
+  assert.equal(fourResult.rocket.bet,2496);
+  assert.equal(fourResult.balance,123);
+  assert.equal(await cmd('HGET',owner,'inventory'),'[]');
+  assert.equal((await call(1)).rocket.players.at(-1).stakes,undefined);
   time+=5000;
   assert.equal((await stake(5)).error,'BETTING_CLOSED');
   assert.equal((await take(5)).error,'NO_BET');

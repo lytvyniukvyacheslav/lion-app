@@ -376,6 +376,21 @@ for row in sys.stdin:
   await cmd('HSET',u,'inventory',JSON.stringify([flightGift]));
   const saleRocket=await call('sell-inventory',{id:flightGift.id,expected:flightGift.price});
   assert.equal(saleRocket.balance,413+flightGift.price);
+  const batchSale={ids:[source.id,flightGift.id],expected:source.price+flightGift.price};
+  await cmd('HSET',u,'inventory',JSON.stringify([source,flightGift,random]),'sold','0');
+  await call('sell-all',{...batchSale,expected:1},409);
+  await call('sell-all',{...batchSale,ids:[source.id,source.id]},400);
+  await call('sell-all',{...batchSale,ids:[source.id,'1234567890123456']},409);
+  await cmd('HSET',u,'withdrawals',JSON.stringify([{gift:flightGift,status:'pending'}]));
+  await call('sell-all',batchSale,409);
+  assert.equal(JSON.parse(await cmd('HGET',u,'inventory')).length,3);
+  await cmd('HDEL',u,'withdrawals');
+  const soldAll=await call('sell-all',batchSale);
+  assert.equal(soldAll.balance,saleRocket.balance+batchSale.expected);
+  assert.equal(soldAll.sold,2);
+  assert.deepEqual(soldAll.inventory,[random]);
+  await call('sell-all',batchSale,409);
+  assert.equal(Number(await cmd('HGET',u,'balance')),soldAll.balance);
   { // Simulate Telegram refusing the admin notification, using only the fake DB.
   await cmd('FLUSHDB');
   await cmd('HSET',u,'inventory',JSON.stringify([caseGift]));

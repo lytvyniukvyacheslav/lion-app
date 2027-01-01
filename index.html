@@ -471,6 +471,12 @@ body.game-focus .top{display:none}
 #rocketNft select{width:100%;min-width:0;background:#20355b;color:white;border:1px solid #486490;border-radius:12px;font:600 14px system-ui;padding:11px 5px}
 #rocketNft img{width:44px!important;height:44px!important;object-fit:contain}
 #rocketNft small{display:block;color:#c3d5f7;margin-top:7px;font-size:12px}
+#sellAll,#sellRocket{width:100%;background:linear-gradient(110deg,#166453,#13656e);color:white;padding:13px 6px;border:1px solid #47e5c859;border-radius:15px;font:700 14px system-ui;margin:8px 0}
+#sellAll:disabled,#sellRocket:disabled{opacity:.55}
+#sellRocket[hidden],#rocketNft select[hidden]{display:none!important}
+#wagerArt{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+#wagerArt button{border:1px solid #88a6e559;border-radius:12px;background:#1c345a;color:white;padding:4px;display:grid;place-items:center;min-width:0;font-size:12px;flex:1}
+#wagerArt img{max-width:100%;object-fit:contain}
 #flightGift[hidden],#tripleResult:empty{display:none!important}
 #flightGift{display:flex;align-items:center;gap:10px;background:#132744;border:1px solid #547baf66;border-radius:16px;padding:9px 12px;margin:8px 0;font-size:13px;text-align:left}
 #flightGift img,.mineSeat img{width:40px!important;height:40px!important;object-fit:contain;vertical-align:middle}
@@ -717,9 +723,9 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
     </div>
     <div class="rocketRecentBlock"><div class="rocketRecentTitle">ПОСЛЕДНИЕ 10 РАУНДОВ</div><div class="rocketRecent" id="rocketRecent"></div></div>
     <div id="rocketFunding"><button id="betStars" aria-pressed="true">⭐ Звёзды</button><button id="betNft" aria-pressed="false">NFT из инвентаря</button></div>
-    <div id="rocketNft" hidden><label><span id="wagerArt"></span><select id="wagerChoice" aria-label="NFT для ставки"></select></label><small id="wagerNote"></small></div>
+    <div id="rocketNft" hidden><select id="wagerChoice" aria-label="Добавить NFT к ставке"></select><div id="wagerArt"></div><small id="wagerNote"></small></div>
     <div class="betRow"><input class="betInput" id="rocketBet" type="number" inputmode="numeric" min="1" max="10000" value="10"><button class="maxBtn" id="rocketMax">MAX</button></div>
-    <div id="flightGift" hidden></div>
+    <div id="flightGift" hidden></div><button id="sellRocket" hidden></button>
     <div class="flightAuto"><label><input id="flightAuto" type="checkbox">Автовывод</label><div><input id="autoLevel" aria-label="Коэффициент автовывода" type="text" inputmode="decimal" value="2,00" maxlength="5" disabled> ×</div></div>
     <div class="rocketActions"><button class="startRocket" id="rocketStart">СДЕЛАТЬ СТАВКУ</button><button class="cashout" id="rocketCashout" disabled>ЗАБРАТЬ</button></div>
     <div id="flightError" role="status"></div>
@@ -783,7 +789,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
   <div class="box">
     <h2>МОИ ПОДАРКИ</h2>
 
-    <div id="inventory"></div><details class="upCard" id="uMarket"><summary>💎 Каталог NFT · 126 коллекций</summary>
+    <button id="sellAll" disabled>Продать всё</button><div id="inventory"></div><details class="upCard" id="uMarket"><summary>💎 Каталог NFT · 126 коллекций</summary>
 <p><small>Фиксированные цены Lion Gift в ⭐. <span id="marketStamp">Загружаем прайс…</span> Рыночные цены могут отличаться.</small></p>
 <input type="search" id="uFind" aria-label="Поиск NFT" placeholder="Поиск, например Lol Pop">
 <select id="uSort" aria-label="Сортировка"><option value="1">Сначала дешёвые</option><option value="-1">Сначала дорогие</option></select>
@@ -922,7 +928,32 @@ function resale(g){
  const p=marketData.find(item=>'nft-'+item.slug===g.key);
  return p?.at&&(p.fixed||Date.now()-p.at<=86400000)?p.stars:0
 }
+let sellingAll=false,lastRocketGift='';
+function saleList(){
+ const blocked=new Set(withdrawals.filter(w=>w.status!=='rejected').map(w=>w.gift?.id));
+ return inventory.filter(g=>g.id&&!blocked.has(g.id)&&resale(g)>0)
+}
+function saleTotal(items){return items.reduce((sum,g)=>sum+resale(g),0)}
+function syncSales(){
+ const items=saleList(),all=$('sellAll'),win=$('sellRocket');
+ all.disabled=sellingAll||!items.length;
+ all.textContent=sellingAll?'Продажа…':items.length?'Продать всё ('+items.length+') · +'+saleTotal(items)+' ⭐':'Нет подарков для продажи';
+ const item=items.find(g=>g.id===lastRocketGift&&g.source==='rocket');
+ win.hidden=!item;
+ if(item){win.dataset.sell=item.id;win.textContent='Продать '+item.name+' · +'+resale(item)+' ⭐'}
+}
+$('sellRocket').onclick=async()=>{await sellOwned($('sellRocket'));syncSales()};
+$('sellAll').onclick=async()=>{
+ if(sellingAll)return;
+ const items=saleList(),expected=saleTotal(items);
+ if(!items.length||!confirm('Продать все доступные подарки ('+items.length+'), включая NFT, за '+expected+' ⭐? Вернуть проданные предметы нельзя.'))return;
+ sellingAll=true;syncSales();
+ try{applyState(await api('sell-all','POST',{ids:items.map(g=>g.id),expected}))}
+ catch(e){await refreshState();alert(e.message==='INVENTORY_CHANGED'?'Инвентарь изменился. Продажа отменена.':'Проверь баланс и инвентарь перед повтором.')}
+ finally{sellingAll=false;syncSales()}
+};
 function renderInv(){
+ syncSales();
   if(!inventory.length){$('inventory').innerHTML='<div class="empty">Пока подарков нет</div>'}else{
     $('inventory').innerHTML='<div class="inventory">'+inventory.map(x=>{const g=giftBy(x);return `<div class="inv"><div class="invIcon"${g.key==='none'?' style="font-size:22px;font-weight:1000"':''}>${nftMarkup(g)}</div><div class="invInfo"><b>${g.name}</b>${badge(g)}<div class="price">${g.withdrawOnly?(resale(g)?resale(g)+' ⭐ · NFT':g.key==='premium-nft'?'Вывод вручную':'Ожидаем цену'):g.price+' ⭐'}</div></div><div class="invActions"><button class="pinGift" aria-label="В апгрейд" data-upgrade="${g.id}" ${!resale(g)?'disabled':''}><span class="upgradeLabel">В апгрейд</span></button>${!resale(g)?'':`<button class="sell" data-sell="${g.id}" >Продать +${resale(g)} ⭐</button>`}<button class="withdraw" data-withdraw="${g.id}">Вывести 🎁</button></div></div>`}).join('')+'</div>'
   }
@@ -1434,9 +1465,11 @@ const showFlight=(()=>{
    wake();
  };
 })();
-let useGift=false,selectedStake='',stakeList='';
-function currentStake(){
- return inventory.find(g=>g.id===selectedStake&&g.withdrawOnly&&resale(g)>0&&resale(g)<=10000)
+let useGift=false,selectedStakes=[],stakeList='';
+function eligibleStakes(){return saleList().filter(g=>g.withdrawOnly&&resale(g)<=10000)}
+function currentStakes(){
+ const items=eligibleStakes().filter(g=>selectedStakes.includes(g.id));
+ return items.length===selectedStakes.length?items:[]
 }
 function renderFunding(locked){
  const picker=$('wagerChoice'),accepted=rocket?.stakeId&&rocket.status!=='crashed';
@@ -1447,27 +1480,39 @@ function renderFunding(locked){
  $('rocketBet').parentElement.hidden=!!mode;
  $('rocketNft').hidden=!mode;
  if(!mode)return;
- const items=accepted?[{id:rocket.stakeId,name:rocket.stakeName,key:rocket.stakeKey,price:rocket.bet}]:
- inventory.filter(g=>g.withdrawOnly&&resale(g)>0&&resale(g)<=10000).map(g=>({...g,price:resale(g)}));
- const signature=JSON.stringify([!!accepted,items.map(g=>[g.id,g.price])]);
- if(signature!==stakeList){
-   stakeList=signature;picker.replaceChildren();
-   if(!accepted)picker.add(new Option(items.length?'Выбери NFT':'Нет доступных NFT',''));
-   items.forEach((g,i)=>picker.add(new Option((accepted?'':(i+1)+'. ')+g.name+' · '+g.price+' ⭐',g.id)))
+ const items=accepted?[]:eligibleStakes();
+ if(!accepted&&selectedStakes.some(id=>!items.some(g=>g.id===id)))selectedStakes=[];
+ const chosen=accepted?(rocket.stakes||[{id:rocket.stakeId,name:rocket.stakeName,key:rocket.stakeKey,price:rocket.bet}]):currentStakes().map(g=>({...g,price:resale(g)}));
+ const total=chosen.reduce((v,g)=>v+g.price,0);
+ const signature=JSON.stringify([!!accepted,locked,chosen.map(g=>g.id),items.map(g=>[g.id,resale(g)])]);
+ if(signature===stakeList)return;
+ stakeList=signature;
+ picker.hidden=!!accepted;picker.replaceChildren();
+ picker.add(new Option(!items.length?'Нет доступных NFT':chosen.length===4?'Выбрано 4 из 4':'Добавить NFT · '+chosen.length+' из 4',''));
+ items.forEach((g,i)=>{
+   if(selectedStakes.includes(g.id))return;
+   const opt=new Option((i+1)+'. '+g.name+' · '+resale(g)+' ⭐',g.id);
+   opt.disabled=total+resale(g)>10000;picker.add(opt)
+ });
+ picker.disabled=locked||!items.length||chosen.length>=4;
+ const art=$('wagerArt');art.replaceChildren();
+ for(const g of chosen){
+   const tile=document.createElement('button');tile.disabled=locked;
+   tile.innerHTML=nftMarkup(g);tile.append(document.createTextNode(g.price+' ⭐'+(accepted?'':' ×')));
+   tile.setAttribute('aria-label',(accepted?'':'Убрать ')+g.name);
+   tile.onclick=()=>{selectedStakes=selectedStakes.filter(id=>id!==g.id);updateRocketButtons()};
+   art.append(tile)
  }
- const chosen=accepted?items[0]:items.find(g=>g.id===selectedStake);
- if(!chosen)selectedStake='';
- picker.value=chosen?.id||'';picker.disabled=locked||!items.length;
- const art=$('wagerArt');
- if(art.dataset.key!==(chosen?.key||'')){
-   art.dataset.key=chosen?.key||'';art.innerHTML=chosen?nftMarkup(chosen):''
- }
- $('wagerNote').textContent=accepted?'NFT принят. Звёзды с баланса не списаны.':chosen?
- 'Ставка — весь NFT. Если не успеешь забрать выигрыш до падения, предмет сгорит.':'Доступны NFT с ценой продажи до 10 000 ⭐.'
+ $('wagerNote').textContent=accepted?'Ставка принята · '+total+' ⭐. Баланс не списан.':chosen.length?
+ 'Всего '+total+' ⭐. При проигрыше сгорят все выбранные NFT. Нажми на предмет, чтобы убрать его.':'До 4 NFT на сумму до 10 000 ⭐.'
 }
-$('betStars').onclick=()=>{useGift=false;selectedStake='';updateRocketButtons()};
+$('betStars').onclick=()=>{useGift=false;selectedStakes=[];stakeList='';updateRocketButtons()};
 $('betNft').onclick=()=>{useGift=true;updateRocketButtons()};
-$('wagerChoice').onchange=e=>{selectedStake=e.target.value;updateRocketButtons()};
+$('wagerChoice').onchange=e=>{
+ const id=e.target.value;
+ if(id&&!selectedStakes.includes(id)&&selectedStakes.length<4)selectedStakes.push(id);
+ updateRocketButtons()
+};
 let flightBusy=false,flightSeq=0,flightTime=0,flightOnline=false,flightError='',seatsCache='';
 function inFlightRoom(){return $('games').classList.contains('focus-rocket')&&!document.hidden}
 function remaining(){return Math.max(0,rocket.startedAt-rocket.serverNow-(performance.now()-flightTime))}
@@ -1500,7 +1545,7 @@ function flightPreview(){
  const amount=rocket.gift?rocket.payout:Math.floor(rocket.bet*Math.round(rocket.current*100)/100);
  const item=rocket.gift||flightRewards.find(g=>g.stars<=amount);
  const price=item?.price||item?.stars;
- const text=rocket.gift?'В инвентаре':amount+' ⭐';
+ const text=rocket.gift?'Выигрыш':amount+' ⭐';
  const summary=item?text+' · '+item.name+' ('+price+' ⭐) + '+(amount-price)+' ⭐':amount+' ⭐ · NFT от '+flightRewards.at(-1).stars+' ⭐';
  if(box.dataset.summary!==summary){
    box.dataset.summary=summary;
@@ -1516,7 +1561,7 @@ function flightPreview(){
 function updateRocketUI(){
  showFlight(rocket);
  $('rocketBalanceTop').textContent=balance;
- $('rocketStakeTop').textContent=rocket?.bet||(useGift?resale(currentStake()||{}):Number($('rocketBet').value||0));
+ $('rocketStakeTop').textContent=rocket?.bet||(useGift?saleTotal(currentStakes()):Number($('rocketBet').value||0));
  const waiting=rocket?.status==='waiting';
  const msg=$('rocketMsg');
  if(waiting)$('rocketMult').textContent=remaining()>0?String(Math.ceil(remaining()/1000)):'Старт';
@@ -1533,7 +1578,7 @@ function updateRocketButtons(){
  const collect=rocket?.status==='running'&&rocket.bet&&!rocket.cashoutMultiplier;
  const locked=flightBusy||!!rocket?.bet&&rocket.status!=='crashed';
  renderFunding(locked);
- $('rocketStart').disabled=!(ready&&entry)||!!(useGift&&!currentStake());
+ $('rocketStart').disabled=!(ready&&entry)||!!(useGift&&(!currentStakes().length||saleTotal(currentStakes())>10000));
  $('rocketCashout').disabled=!(ready&&collect);
  $('rocketStart').textContent=rocket?.bet&&rocket.status!=='crashed'?'ПРИНЯТА':entry?(useGift?'СТАВКА NFT':'СДЕЛАТЬ СТАВКУ'):'СЛЕД. РАУНД';
  $('rocketCashout').textContent=rocket?.cashoutMultiplier?'ЗАБРАНО':'ЗАБРАТЬ';
@@ -1548,14 +1593,16 @@ function acceptFlight(data){
  if(prev?.id===rocket.id&&prev.status==='running'&&rocket.status==='crashed')lionSound.fx('miss');
  flightTime=performance.now();flightOnline=true;
  if(rocket.bet&&(!prev||rocket.id!==prev.id||!prev.bet)){
-   useGift=!!rocket.stakeId;selectedStake='';
+   useGift=!!rocket.stakeId;selectedStakes=[];stakeList='';
    if(rocket.stakeId){
-     inventory=inventory.filter(g=>g.id!==rocket.stakeId);
+     const used=new Set((rocket.stakes||[{id:rocket.stakeId}]).map(g=>g.id));
+     inventory=inventory.filter(g=>!used.has(g.id));
      renderInv();showStats();syncDropSales();
    }else $('rocketBet').value=rocket.bet;
    $('flightAuto').checked=!!rocket.target;
    if(rocket.target)$('autoLevel').value=(rocket.target/100).toFixed(2);
  }
+ if(rocket.gift&&lastRocketGift!==rocket.gift.id){lastRocketGift=rocket.gift.id;syncSales()}
  if(prev?.id!==rocket.id||rocket.bet&&flightError==='Проверяем состояние ставки…')flightError='';
  if(balance!==data.balance){balance=data.balance;update()}
  else{updateRocketButtons();renderRocketRecent()}
@@ -1591,9 +1638,9 @@ async function flightAction(kind,nft=false){
  const body={roundId:rocket.id};if(nft)body.nft=true;flightError='';
  if(kind==='start'){
    if(useGift){
-     const item=currentStake();
-     if(!item)return;
-     body.stakeGift={id:item.id,key:item.key};body.bet=resale(item)
+     const items=currentStakes();
+     if(!items.length||items.length>4)return;
+     body.stakeGift=items.map(({id,key})=>({id,key}));body.bet=saleTotal(items)
    }else body.bet=Number($('rocketBet').value);
    if(!Number.isInteger(body.bet)||body.bet<1||body.bet>10000)return alert('Ставка от 1 до 10 000 ⭐');
    if($('flightAuto').checked){
