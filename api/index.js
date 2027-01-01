@@ -1149,7 +1149,8 @@ async function welcome(request, update) {
   const keyboard = { inline_keyboard: [
     [{text:'🦁 Открыть бота', web_app:{url:origin + '/'}}],
     [{text:'💬 Наш чат', url:'https://t.me/' + TASKS.chat.chatId.slice(1)},
-     {text:'📢 Наш канал', url:'https://t.me/' + TASKS.channel.chatId.slice(1)}]
+     {text:'📢 Наш канал', url:'https://t.me/' + TASKS.channel.chatId.slice(1)}],
+    [{text:'🎬 Расценки в TikTok',callback_data:'tiktok_rates'}]
   ]};
   const text = '🦁 Добро пожаловать в Lion!\n\nОткрывай кейсы, играй на арене и выполняй задания. В чате можно пообщаться с игроками, а в канале — следить за новостями.';
   const common = {chat_id:m.chat.id, reply_markup:keyboard};
@@ -1157,7 +1158,7 @@ async function welcome(request, update) {
   if (!await redis(['SET',key,'1','NX','EX',86400])) return true;
   await recordVisitor(m.from,'start');
   try {
-    await telegram('sendAnimation', {...common, animation:origin+'/lion-welcome.mp4', caption:text});
+    await telegram('sendVideo', {...common, video:origin+'/lion-banner-6s.mp4', supports_streaming:true, caption:text});
   } catch {
     try {
       await telegram('sendMessage', {...common, text});
@@ -1170,6 +1171,33 @@ async function welcome(request, update) {
 }
 
 
+const tiktokKey='lion:tiktok:rates';
+async function tiktokMenu({message:m,callback_query:q,update_id}){
+  if(m?.chat?.type==='private'&&m.chat.id===ADMIN_TELEGRAM_ID&&m.from?.id===ADMIN_TELEGRAM_ID&&
+     /^\/ttrates(?:@Lion_app_bot)?(?:\s|$)/i.test(m.text||'')){
+    const rates=m.text.replace(/^\S+\s*/,'').trim();
+    if(!rates||rates.length>3500){
+      await telegram('sendMessage',{chat_id:m.chat.id,text:'После /ttrates укажи сумму за просмотры, валюту и условия выплаты одним сообщением до 3500 символов.'});
+    }else{
+      await redis(['SET',tiktokKey,rates]);
+      await telegram('sendMessage',{chat_id:m.chat.id,text:'Расценки в TikTok обновлены.'});
+    }
+    return true;
+  }
+  if(q?.data!=='tiktok_rates')return false;
+  await telegram('answerCallbackQuery',{callback_query_id:q.id}).catch(()=>{});
+  if(q.message?.chat?.type!=='private'||q.message.chat.id!==q.from?.id)return true;
+  const key='lion:tiktok:click:'+update_id;
+  if(!await redis(['SET',key,'1','NX','EX',86400]))return true;
+  try{
+    const rates=await redis(['GET',tiktokKey]);
+    await telegram('sendMessage',{chat_id:q.from.id,
+      text:'🎬 TikTok · Выплаты авторам за просмотры\n\n'+(rates||'Снимаешь ролики про Lion Gift? Узнай ставку за 1 000 просмотров и условия выплаты в чате Lion Gift.'),
+      reply_markup:{inline_keyboard:[[{text:'💬 Наш чат',url:'https://t.me/'+TASKS.chat.chatId.slice(1)}]]}});
+  }catch(e){await redis(['DEL',key]);throw e}
+  return true;
+}
+
 async function handleWebhook(request) {
   const secret = request.headers.get('x-telegram-bot-api-secret-token') || '';
   if (!BOT_TOKEN || !/^[a-f0-9]{64}$/.test(secret) || !safeHexEqual(secret, webhookSecret())) return reply({ ok: false }, 403);
@@ -1177,6 +1205,7 @@ async function handleWebhook(request) {
   const update = await readObject(request, 262144);
   if (!Number.isSafeInteger(update.update_id)) return reply({error:'INVALID_UPDATE'},400);
 
+  if(await tiktokMenu(update))return reply({ok:true});
   if (update.message?.text && await welcome(request, update)) return reply({ok:true});
   if (update.message?.text) await moderation.message(update.message,update.update_id);
   if (update.callback_query) {
