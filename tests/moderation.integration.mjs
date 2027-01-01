@@ -398,6 +398,14 @@ for row in sys.stdin:
   await cmd('SET',marketKey,JSON.stringify({prices:{'nft-plush-pepe':{price:684699,at:Date.now()}}}));
   const high={...cash,id:'9876543210abcdef',target:'nft-plush-pepe',targetPrice:684699,inputPrice:25000};
   assert.equal((await call('upgrade-gift',high)).balance,0);
+  await cmd('FLUSHDB');
+  await cmd('HSET',u,'balance',200000);
+  const peak=await call('triple-case',{kind:'nft-case',caseId:'apex',total:195600,attempt:'d'.repeat(32)});
+  assert.equal(peak.balance,4400);
+  assert.equal(peak.prizes.length,3);
+  const firstCase=await call('nft-case',{caseId:'start',cost:500});
+  assert.equal(firstCase.balance,3900);
+  assert.ok(firstCase.prize.key==='trophy'||firstCase.prize.withdrawOnly);
   { // Simulate Telegram refusing the admin notification, using only the fake DB.
   await cmd('FLUSHDB');
   await cmd('HSET',u,'inventory',JSON.stringify([caseGift]));

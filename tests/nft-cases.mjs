@@ -11,13 +11,23 @@ test('NFT cases use identical prices, weights and gifts on the server and in the
     const weighted=c.gifts.reduce((sum,[slug,w])=>sum+w*catalog.find(g=>g.key===(slug==='trophy'?slug:'nft-'+slug)).price,0);
     assert.equal(c.cost,Math.ceil(weighted/70),c.id);
   }
-  assert.equal(new Set(cases.map(c=>c.id)).size,18);
+  assert.equal(new Set(cases.map(c=>c.id)).size,58);
+  const fresh=cases.filter(c=>c.fresh);
+  assert.equal(fresh.length,40);
+  assert.equal(new Set(fresh.map(c=>c.cost)).size,40);
+  assert.equal(Math.min(...fresh.map(c=>c.cost)),500);
+  assert.equal(fresh.filter(c=>c.gifts.some(([k])=>k==='trophy')).length,4);
+  for(const c of fresh){
+    assert.equal(new Set(c.gifts.map(([k])=>k)).size,5);
+    assert.ok(c.gifts.some(([k])=>k===c.cover));
+    assert.ok(c.gifts.some(([k])=>catalog.find(g=>g.key==='nft-'+k)?.price>c.cost));
+  }
   assert.deepEqual(cases.find(c=>c.id==='cup-nft').gifts[0],['trophy',70]);
   for(const c of cases){
     assert.equal(c.gifts.reduce((sum,[,weight])=>sum+weight,0),100);
     for(const [slug,weight] of c.gifts){
       assert.ok(weight>0);
-      if(c.id==='cup-nft' && slug==='trophy')assert.ok(catalog.some(g=>g.key==='trophy' && g.price===100));
+      if(slug==='trophy')assert.ok(catalog.some(g=>g.key==='trophy' && g.price===100));
       else assert.ok(catalog.some(g=>g.key==='nft-'+slug && g.withdrawOnly));
     }
   }
