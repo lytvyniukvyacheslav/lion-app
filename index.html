@@ -348,7 +348,10 @@ body.game-focus .top{display:none}
 #uList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:53vh;overflow:auto}
 #upBox [hidden]{display:none!important}
 </style>
-<style>.nftArt{width:1.25em;height:1.25em;object-fit:contain;display:inline-block;vertical-align:middle}#uRows .nftArt{width:38px;height:38px}#uRows a{align-items:center}#uRows span{flex:1}#uRows small{display:block;font-size:10px}#uCash{margin:10px 0;color:#ffda6a}#upBox #uAmount{font-size:17px;padding:8px}.invIcon .nftArt,.showcaseIcon .nftArt{width:48px;height:48px}#uCash[hidden]{display:none!important}</style><style>
+<style>
+.giftBoxIcon,.uTile.regularGift b::before,#uSource:has(+ #uFrom) #uInputLabel::before{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.18em;margin-right:3px}
+.uTile.regularGift b::before,#upBox:has(#uCash[hidden]) #uInputLabel::before{content:'';background:url('/gift-box.svg') center/contain no-repeat}
+.nftArt{width:1.25em;height:1.25em;object-fit:contain;display:inline-block;vertical-align:middle}#uRows .nftArt{width:38px;height:38px}#uRows a{align-items:center}#uRows span{flex:1}#uRows small{display:block;font-size:10px}#uCash{margin:10px 0;color:#ffda6a}#upBox #uAmount{font-size:17px;padding:8px}.invIcon .nftArt,.showcaseIcon .nftArt{width:48px;height:48px}#uCash[hidden]{display:none!important}</style><style>
 #upBox{background:radial-gradient(ellipse at 50% 20%,#35375480,transparent 46%),radial-gradient(#ffffff24 .7px,transparent 1px) 7px 6px/51px 49px,#181b2b;padding:10px 12px;border:0;touch-action:manipulation}
 #upBox .uHead strong{letter-spacing:1px;font-size:13px}
 #upBox .uHead select{border:1px solid #555d86;background:#292d48}
@@ -695,7 +698,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
   </div>
   <div class="rewards"><h3>ДОСТУПНЫЕ НАГРАДЫ</h3><div class="grid" id="rewardGrid"></div></div>
 </div></div>
-  <h2 class="gamesTitle">🎮 ИГРЫ</h2><div class="gameCard"><div class="gameIcon">💠</div><div class="gameInfo"><h3>Апгрейд</h3><p>Сравни подарки и проверь шанс улучшения.</p><button class="playBtn" id="uOpen">Открыть</button></div></div>
+  <h2 class="gamesTitle">🎮 ИГРЫ</h2><div class="gameCard"><div class="gameIcon"><img src="/gift-box.svg" alt="Подарки" width="44" height="44"></div><div class="gameInfo"><h3>Апгрейд</h3><p>Сравни подарки и проверь шанс улучшения.</p><button class="playBtn" id="uOpen">Открыть</button></div></div>
 <section id="upBox" class="upCard">
 <div class="uHead"><strong>LION <em>UP</em></strong><select id="uMode" aria-label="Режим"><option value="real">Мой инвентарь</option><option value="balance">С баланса ⭐</option></select></div>
 <div id="uCash" hidden><span id="uBalance"></span><label>Ставка ⭐<input id="uAmount" type="number" min="1" value="10" step="1" inputmode="numeric"></label></div><div id="uDial"><b id="uCenter"><strong id="uChance"></strong><small>ШАНС</small></b><i id="uDot" aria-hidden="true"></i></div>
@@ -852,7 +855,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 
 <nav class="nav"><button class="n active" data-page="home"><span class="navIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5 12 3.7l8.5 6.8v9.1a1 1 0 0 1-1 1H15v-6.2H9v6.2H4.5a1 1 0 0 1-1-1z"/></svg></span>Главная</button><button class="n" data-page="gifts"><span class="navIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18v4H3zM5 13h14v8H5zM12 9v12M2.7 7.2h18.6V9H2.7z"/><path d="M12 7.2H8.6c-2 0-3.2-.9-3.2-2.3 0-1.2.9-2 2.1-2 2 0 3.6 2.2 4.5 4.3Zm0 0h3.4c2 0 3.2-.9 3.2-2.3 0-1.2-.9-2-2.1-2-2 0-3.6 2.2-4.5 4.3Z"/></svg></span>Подарки</button><button class="n" data-page="tasks"><span class="navIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h10M9 12h7M9 18h6"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><path d="m3.5 18 1 1 2-2"/></svg></span>Задания</button><button class="n" data-page="profile"><span class="navIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 21c.7-4.4 3.2-6.5 7.5-6.5s6.8 2.1 7.5 6.5"/><circle cx="12" cy="12" r="10"/></svg></span>Профиль</button></nav>
 
-<div class="overlay" id="win"><div class="modal"><div class="winEmoji" id="wemoji">🎁</div><h2 id="wname">Подарок</h2><div class="pill" id="wprice" style="display:inline-block">0 ⭐</div><div class="actions" id="winActions"><button id="keep">Оставить</button><button id="sellNow" class="secondary">Продать</button></div><button id="nothingClose" class="closeBtn" style="display:none;width:100%;margin-top:14px">Закрыть</button></div></div>
+<div class="overlay" id="win"><div class="modal"><div class="winEmoji" id="wemoji"><img class="nftArt" src="/gift-box.svg" alt="Подарок"></div><h2 id="wname">Подарок</h2><div class="pill" id="wprice" style="display:inline-block">0 ⭐</div><div class="actions" id="winActions"><button id="keep">Оставить</button><button id="sellNow" class="secondary">Продать</button></div><button id="nothingClose" class="closeBtn" style="display:none;width:100%;margin-top:14px">Закрыть</button></div></div>
 <div class="overlay" id="topup"><div class="modal"><h2>Пополнить баланс</h2>
 <form id="payForm" novalidate>
 <label for="payAmount">Сумма от 10 до 10 000 ⭐</label>
@@ -907,6 +910,12 @@ let balance=0,inventory=[],withdrawals=[],opened=0,sold=0,busy=false,pending=nul
 const $=id=>document.getElementById(id),spin=$('spin');
 const tg=window.Telegram&&Telegram.WebApp;const initData=tg&&tg.initData||'';const OWNER_TELEGRAM_ID=1962010342;
 
+function giftBoxIcon(cls='giftBoxIcon'){
+ return '<img class="'+cls+'" src="/gift-box.svg" alt="Подарок">'
+}
+function regularGift(g){
+ return !!g&&!g.withdrawOnly&&!g.slug&&!g.key?.startsWith('nft-')&&!g.creditOnly&&!g.nothing&&g.key!=='none'&&g.key!=='premium-nft'&&g.emoji!=='⭐'
+}
 function giftRank(g){
  if(g.withdrawOnly||g.key==='premium-nft')return ['NFT','#ffb755'];
  if(!g.price||g.creditOnly)return null;
@@ -914,7 +923,7 @@ function giftRank(g){
 }
 function badge(g){
  const rank=giftRank(g);
- return rank?'<span class="giftRank" style="color:'+rank[1]+'">'+rank[0]+'</span>':''
+ return rank?'<span class="giftRank" style="color:'+rank[1]+'">'+(regularGift(g)?giftBoxIcon():'')+rank[0]+'</span>':''
 }
 function showStats(){
  const rows=betHistory.filter(r=>['arena','rocket','mines','plinko'].includes(r.game)&&['win','loss','draw'].includes(r.outcome));
@@ -2317,10 +2326,11 @@ $('openCases').onclick=()=>{enterGameFocus('cases','Кейсы');selectCase(null
 $('dailyLink').onclick=()=>{$('casesHub').click();selectCase(5)};
 neonTiles([G[4],G[1],G[7],G[5],G[6]]);
 function renderGiftArt(element,g){
- if(g.key==='torch'||g.key?.startsWith('nft-')||Object.prototype.hasOwnProperty.call(standardArt,g.emoji))element.innerHTML=nftMarkup(g);
+ if(g.key==='box'||g.key==='torch'||g.key?.startsWith('nft-')||Object.prototype.hasOwnProperty.call(standardArt,g.emoji))element.innerHTML=nftMarkup(g);
  else element.textContent=g.emoji||'🎁'
 }
 function nftMarkup(g){
+ if(regularGift(g)&&(g.key==='box'||g.emoji==='🎁'||(g.emoji==='💎'&&g.key!=='diamond'&&g.name!=='Алмаз'&&g.name!=='Бриллиант')))return giftBoxIcon('nftArt');
  if(g.key==='torch')return '<img class="nftArt" alt="Факел" src="data:image/webp;base64,'+nftImages['chill-flame']+'">';
  if(!g.slug&&!g.key?.startsWith('nft-')&&Object.prototype.hasOwnProperty.call(standardArt,g.emoji))
   return '<img class="nftArt" alt="'+g.emoji+'" src="'+standardArt[g.emoji]+'">';
@@ -2386,15 +2396,14 @@ const upgrader=(()=>{
  }
  const getTarget=()=>available[to.selectedIndex];
  const slide=$('uSlide'),rail=$('uRail'),picker=$('uPicker');
- const icons={'lol-pop':'🍭','victory-medal':'🏅','mood-pack':'🎒','lunar-snake':'🐍','chill-flame':'🔥','plush-pepe':'🐸','heart-locket':'💖','ice-cream':'🍦','durovs-cap':'🧢','magic-potion':'🧪'};
- function icon(g){return g?(icons[g.slug]||g.emoji):'🎁'}
  function paintCard(id,g){
   const p=$(id),symbol=document.createElement('em'),name=document.createElement('b'),price=document.createElement('strong');
-  if(g)symbol.innerHTML=nftMarkup(g);else symbol.textContent=icon(g);name.textContent=g?g.name:'Пусто';price.textContent=g&&(!g.withdrawOnly||g.at||g.id)?g.price.toLocaleString('ru-RU')+' ⭐':'—';
+  symbol.innerHTML=g?nftMarkup(g):giftBoxIcon('nftArt');name.textContent=g?g.name:'Пусто';price.textContent=g&&(!g.withdrawOnly||g.at||g.id)?g.price.toLocaleString('ru-RU')+' ⭐':'—';
   if(g?.group){
     symbol.className='stack';
     symbol.innerHTML=g.group.map(item=>nftMarkup(item)).join('');
   }
+  if(g?.key&&regularGift(g))price.insertAdjacentHTML('afterbegin',giftBoxIcon());
   p.replaceChildren(symbol,name,price)
  }
  let available=[],selected=null,frame=0,revision=0,built=-1,lastSource='',lastPrize='',railWidth=300;
@@ -2418,7 +2427,8 @@ const upgrader=(()=>{
    btn=document.createElement('button');
    const pic=document.createElement('span'),cost=document.createElement('b');
    btn.className='uTile';pic.innerHTML=nftMarkup(g);
-   btn.append(pic,full?g.name:'',cost);
+   btn.classList.toggle('regularGift',regularGift(g));
+  btn.append(pic,full?g.name:'',cost);
    btn.onclick=()=>{if(picker.open)picker.close();choose(+btn.dataset.index)};
    cache.set(g.key,btn)
   }
@@ -2449,6 +2459,7 @@ const upgrader=(()=>{
   const btn=document.createElement('button'),image=document.createElement('span'),price=document.createElement('b');
   btn.type='button';btn.className='uTile';image.innerHTML=nftMarkup(g);
   price.textContent=g.price.toLocaleString('ru-RU')+' ⭐';
+  btn.classList.toggle('regularGift',regularGift(g));
   btn.append(image,g.name+' · №'+(i+1),price);
   btn.dataset.stake=g.id;
   btn.onclick=()=>{
