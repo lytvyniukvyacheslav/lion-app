@@ -620,7 +620,12 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 #nftVault.binary #nftSpin{font-size:15px}
 #caseDetail .binaryGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 #caseDetail .binaryGrid .reward:last-child .emoji{height:64px;color:#a5b2ce;line-height:64px}
-</style><link rel="stylesheet" href="/plinko.css?v=2"><link rel="stylesheet" href="/stakes.css"><script src="/stakes.js"></script></head>
+</style><link rel="stylesheet" href="/plinko.css?v=2"><link rel="stylesheet" href="/stakes.css"><script src="/stakes.js"></script><style>
+#upBox #uQuick{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:10px 0 6px}
+#upBox #uQuick button[data-mult]{padding:10px 0;margin:0;min-width:0;font-weight:800}
+#upBox #uQuick button[aria-pressed=true]{background:#ffda67;color:#171126}
+#upBox #uQuick #uAll{grid-column:1/-1;margin:0;justify-self:end}
+</style></head>
 <body>
 <div class="app">
 <div class="top"><div class="brand"><div class="logo"><img src="/lion-avatar.png" alt="Lion"></div><b>Lion Gift</b></div><button aria-label="Пополнить баланс" class="balanceBtn" id="balanceBtn"><small>Баланс</small><strong id="balance">0 ⭐</strong></button></div>
@@ -707,7 +712,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 <label id="uSource" role="button" aria-haspopup="dialog" tabindex="0"><small id="uInputLabel" style="display:inline">Ваш подарок</small><span id="uLeft"></span></label><select hidden id="uFrom" aria-label="Ваш подарок"></select>
 <label id="uTarget" role="button" tabindex="0">Хочу получить<span id="uRight"></span></label><select id="uTo" hidden aria-label="Желаемый подарок"></select>
 </div>
-<div id="uQuick"><button>×2</button><button>×4</button><button>×8</button><button id="uAll">Все подарки ↗</button></div>
+<div id="uQuick"><button data-mult="2" aria-pressed="false">×2</button><button data-mult="3" aria-pressed="false">×3</button><button data-mult="4" aria-pressed="false">×4</button><button data-mult="5" aria-pressed="false">×5</button><button data-mult="8" aria-pressed="false">×8</button><button data-mult="10" aria-pressed="false">×10</button><button id="uAll">Все подарки ↗</button></div>
 <div class="uBar"><output id="uFactor"></output><input id="uSlide" type="range" min="0" step="1" aria-label="Цена цели"></div>
 <div id="uRail"></div>
 <div id="uResult" role="status"></div>
@@ -2394,7 +2399,13 @@ const upgrader=(()=>{
    if(group.length===1)return group[0];
    return {group,id:chosen[0],name:group.length+' предмета',emoji:'🎁',price:group.reduce((n,g)=>n+g.price,0)};
  }
- const getTarget=()=>available[to.selectedIndex];
+ let exact=0;
+ const quick=[...$('uQuick').querySelectorAll('[data-mult]')];
+ function getTarget(){
+  if(!exact)return available[to.selectedIndex];
+  const price=getSource()?.price*exact;
+  return Number.isSafeInteger(price)?{key:'stars',name:'Звёзды ×'+exact,emoji:'⭐',price,multiplier:exact}:null
+ }
  const slide=$('uSlide'),rail=$('uRail'),picker=$('uPicker');
  function paintCard(id,g){
   const p=$(id),symbol=document.createElement('em'),name=document.createElement('b'),price=document.createElement('strong');
@@ -2417,7 +2428,8 @@ const upgrader=(()=>{
  if(window.ResizeObserver)new ResizeObserver(e=>{railWidth=e[0].contentRect.width||railWidth}).observe(rail);
  function choose(i){
   cancelAnimationFrame(frame);frame=0;
-  if(working||to.disabled||!available[i]||i===to.selectedIndex)return;
+  if(working||to.disabled||!available[i]||(!exact&&i===to.selectedIndex))return;
+  exact=0;
   to.selectedIndex=i;preview()
  }
  function tile(g,i,full=false){
@@ -2515,10 +2527,10 @@ const upgrader=(()=>{
  $('uQuery').oninput=list;
  slide.oninput=()=>schedule(Number(slide.value));
  slide.onchange=()=>choose(Number(slide.value));
- [2,4,8].forEach((x,i)=>$('uQuick').children[i].onclick=()=>{
-  if(!available.length)return;
-  const goal=getSource().price*x;
-  choose(available.reduce((best,g,j)=>Math.abs(g.price-goal)<Math.abs(available[best].price-goal)?j:best,0))
+ quick.forEach(btn=>btn.onclick=()=>{
+  if(working||!getSource())return;
+  cancelAnimationFrame(frame);frame=0;
+  exact=Number(btn.dataset.mult);preview()
  });
  function renderPicker(a,b){
   const src=a?a.name+a.price+chosen.join():'empty',dest=b?b.key+b.price:'empty';
@@ -2530,9 +2542,13 @@ const upgrader=(()=>{
   }
   $('uFactor').textContent=a&&b?factor(b,a):'—';
   slide.max=Math.max(0,available.length-1);slide.value=Math.max(0,to.selectedIndex);
-  slide.disabled=!b;
+  slide.disabled=!available.length;
   $('uAll').textContent=b?'Все подарки ↗':'С баланса ⭐';
-  for(const el of [...$('uQuick').children].slice(0,3))el.disabled=!b;
+  for(const el of quick){
+   const x=Number(el.dataset.mult);
+   el.disabled=!a||!Number.isSafeInteger(a.price*x);
+   el.setAttribute('aria-pressed',String(x===exact))
+  }
   if(built!==revision){
    rail.replaceChildren(...available.map((g,i)=>tile(g,i)));
    built=revision
@@ -2557,7 +2573,7 @@ const upgrader=(()=>{
   $('uChance').classList.toggle('compact',$('uChance').textContent.length>5);
   $('uResult').textContent=waiting(b)?b.name+' · Нет подтверждённой цены':pct?a.emoji+' → '+b.emoji+' '+b.name:'Нет подходящих подарков';
   $('uBalance').textContent='Баланс '+balance+' ⭐';
-  $('uRisk').textContent=waiting(b)?'Для ставки нужны свежая цена и вход через Telegram.':a&&!b?'Нет целей с шансом до 80%. Уменьшите ставку.':!a?(cash()?'Введите целую сумму от 1 ⭐':'Выберите подарок из инвентаря или ставку с баланса.'):
+  $('uRisk').textContent=b?.multiplier?'Ставка списывается. При победе на баланс поступит '+b.price.toLocaleString('ru-RU')+' ⭐.':waiting(b)?'Для ставки нужны свежая цена и вход через Telegram.':a&&!b?'Нет целей с шансом до 80%. Уменьшите ставку.':!a?(cash()?'Введите целую сумму от 1 ⭐':'Выберите подарок из инвентаря или ставку с баланса.'):
     (cash()?'Ставка списывается при любом результате.':'При успехе все выбранные предметы заменятся одним призом. При проигрыше они сгорят.')+(b?.withdrawOnly?' NFT · цена '+b.stars+' ⭐ · '+(b.via||'Lion Gift')+' · '+stamp(b.at||Date.parse('2026-12-31T23:42:00Z')):'');
   go.disabled=working||(!pct&&(cash()||!!a))||(cash()&&a&&a.price>balance);
   go.textContent=waiting(b)?'Ставка недоступна':cash()&&a?(a.price>balance?'Недостаточно звёзд':'Поставить '+a.price+' ⭐'):a?'Улучшить · '+a.price+' ⭐':'Выберите подарок';
@@ -2590,7 +2606,7 @@ const upgrader=(()=>{
   targets()
  }
  amount.oninput=targets;
- from.onchange=targets;to.onchange=preview;
+ from.onchange=targets;to.onchange=()=>{exact=0;preview()};
  go.onclick=async()=>{
   const a=getSource(),b=getTarget();
   if(!a&&!cash()&&!working){openPicker(true);return}
@@ -2599,7 +2615,7 @@ const upgrader=(()=>{
   if(cash()&&a.price>balance)return;
   const previousKey=b.key,previousPrice=b.price;
   const usedBalance=cash();
-  const outcome=won=>won?'Получено '+b.name+(b.withdrawOnly?' · Продать или вывести в «Подарках»':''):
+  const outcome=won=>won&&b.multiplier?'На баланс зачислено '+b.price.toLocaleString('ru-RU')+' ⭐':won?'Получено '+b.name+(b.withdrawOnly?' · Продать или вывести в «Подарках»':''):
     'Неудача · '+(usedBalance?'-'+a.price+' ⭐':a.group?'Потеряно предметов: '+a.group.length:a.name+' сгорел');
   amount.disabled=true;
   working=go.disabled=from.disabled=to.disabled=mode.disabled=true;
@@ -2611,7 +2627,7 @@ const upgrader=(()=>{
    attemptId=Array.from(window.crypto.getRandomValues(new Uint8Array(8)),n=>n.toString(16).padStart(2,'0')).join('');
    const id=usedBalance?attemptId:undefined;
    submitted=true;
-   const state=await api('upgrade-gift','POST',{mode:mode.value,id,attemptId,ids:usedBalance?undefined:[...chosen],target:b.key,inputPrice:a.price,targetPrice:b.price});
+   const state=await api('upgrade-gift','POST',{mode:mode.value,id,attemptId,ids:usedBalance?undefined:[...chosen],target:b.key,multiplier:b.multiplier,inputPrice:a.price,targetPrice:b.price});
    if(typeof state.upgrade?.won!=='boolean')throw Error('NO_RESULT');
    const {roll,won}=state.upgrade;
    finished=true;
@@ -2668,7 +2684,7 @@ const upgrader=(()=>{
   }finally{
    working=false;
    restart();
-   if(usedBalance&&finished&&lastAngle&&to.value===previousKey&&getTarget()?.price===previousPrice){
+   if(usedBalance&&finished&&lastAngle&&getTarget()?.key===previousKey&&getTarget()?.price===previousPrice){
     dot.style.transform='rotate('+lastAngle+'deg)'
    }
    $('uResult').textContent=message
@@ -2680,7 +2696,7 @@ const upgrader=(()=>{
   amount.disabled=mode.disabled=from.disabled=to.disabled=false;
   reset()
  }
- mode.onchange=restart;
+ mode.onchange=()=>{exact=0;restart()};
 
  $('uOpen').onclick=()=>{enterGameFocus('upgrade','Апгрейд');if(!inventory.some(stakeGift)&&!working)mode.value='balance';restart();prices()};
  restart();
@@ -2691,7 +2707,7 @@ const upgrader=(()=>{
    document.querySelectorAll('.page.active').forEach(page=>page.classList.remove('active'));
    $('games').classList.add('active');
    enterGameFocus('upgrade','Апгрейд');
-   mode.value='real';
+   mode.value='real';exact=0;
    chosen=[id];
    restart();
    from.value=id;

@@ -480,6 +480,22 @@ for row in sys.stdin:
   assert.equal(plinkoHistory[0].game,'plinko');
 
   await cmd('FLUSHDB');
+  let wallet=5000000;
+  await cmd('HSET',u,'balance',wallet);
+  for(const [amount,x] of [[1,2],[37,3],[50,4],[107,5],[900001,8],[311,10]]){
+    const order={mode:'balance',id:String(amount).padStart(16,'0'),inputPrice:amount,target:'stars',multiplier:x,targetPrice:amount*x};
+    const r=await call('upgrade-gift',order);
+    assert.equal(r.upgrade.won,r.upgrade.roll<1/x);
+    wallet+=r.upgrade.won?amount*(x-1):-amount;
+    assert.equal(r.balance,wallet);
+    assert.equal(r.inventory.length,0);
+    assert.equal(r.upgradeLog[0].cost,amount*x);
+    await call('upgrade-gift',order,409);
+  }
+  await call('upgrade-gift',{...cash,target:'stars',multiplier:3,targetPrice:31},409);
+  await call('upgrade-gift',{...cash,target:'stars',multiplier:1,targetPrice:10},409);
+  assert.equal(Number(await cmd('HGET',u,'balance')),wallet);
+  await cmd('FLUSHDB');
   const nftItems=Array.from({length:5},(_,i)=>({key:'nft-instant-ramen',id:String(i+1).padStart(16,'0'),source:'nft-case',withdrawOnly:true}));
   const refs=nftItems.map(({id,key})=>({id,key}));
   await cmd('HSET',u,'balance','0','inventory',JSON.stringify(nftItems));
