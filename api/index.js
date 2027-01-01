@@ -656,6 +656,7 @@ async function getState(userId) {
     shareNextAt,
     shareAvailable: !shareNextAt || Date.now() >= shareNextAt,
     isAdmin: Number(userId) === ADMIN_TELEGRAM_ID,
+    arcadeBeta: Number(userId) === ADMIN_TELEGRAM_ID ? {funds:1000000,items:{'instant-ramen':4,'lunar-snake':2,'ion-gem':2,'toy-bear':2},mult:[6,2,1,.5,.3,.5,1,2,6],levels:[1.2,1.6,2.1,2.8,3.7,5,6.6,8.8],targets:['toy-bear','diamond-ring','ion-gem','loot-bag','heart-locket']} : undefined,
     cowBeta: Number(userId) === ADMIN_TELEGRAM_ID ? {
       points: [100,120,150,185,230,290,370,480,640,850,1000],
       card: "<button type=\"button\" data-game=\"openCow\" style=\"--glow:#309a87\">Коровка<span>Бета ↗</span><img src=\"cow.svg\" alt=\"\"></button>",

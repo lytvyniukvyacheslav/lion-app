@@ -58,6 +58,7 @@ for row in sys.stdin:
     const res=await api.fetch(new Request('https://example.invalid/api/index?action=state',{headers}));
     assert.equal(res.status,200);
     const data=await res.json();
+    assert.equal(data.arcadeBeta?.funds,id===42?1000000:undefined);
     if(id===42)assert.match(data.cowBeta.room,/id="cowRoom"/);
     else assert.ok(!('cowBeta' in data));
   }

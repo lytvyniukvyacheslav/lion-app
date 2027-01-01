@@ -628,6 +628,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 <section id="games" class="page">
   <div class="gameFocusBar" id="gameFocusBar"><button class="gameFocusBack" id="gameBack">‹ Назад</button><div class="gameFocusTitle" id="gameFocusTitle">Игра</div></div>
 <template id="cowSlot"></template>
+<div id="arcade"></div>
 <div id="caseRoom">
 <button id="openCases" hidden></button>
 <div class="caseFunds">Баланс <output id="caseBalance"></output></div>
@@ -979,6 +980,11 @@ function renderBetHistory(){const box=$('betHistory');if(!box)return;if(!betHist
 async function api(action,method='GET',body){if(!initData)throw new Error('Открой Lion внутри Telegram');const r=await fetch('/api/index?action='+encodeURIComponent(action),{method,headers:{Authorization:'tma '+initData,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});const data=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(data.error||'Ошибка сервера');e.data=data;throw e}return data}
 let allowNFT=false;
 function applyState(s){
+ if(s.isAdmin===true&&s.arcadeBeta&&!window.arcadeOwner){
+   window.arcadeOwner=s.arcadeBeta;
+   const css=document.createElement('link');css.rel='stylesheet';css.href='/arcade.css?v=1';document.head.append(css);
+   const script=document.createElement('script');script.src='/arcade.js?v=1';script.onerror=()=>{window.arcadeOwner=null};document.body.append(script)
+ }
  if(s.isAdmin===true&&s.cowBeta&&!cowGame){
    $('cowSlot').insertAdjacentHTML('beforebegin',s.cowBeta.room);
    cowGame=mountCow(s.cowBeta.points);
@@ -1915,7 +1921,7 @@ const lionSound=(()=>{
 
 function enterGameFocus(kind,title){lionSound.scene(kind);
   const games=$('games');if(!games)return;
-  games.classList.remove('focus-rocket','focus-mines','focus-premium','focus-arena','focus-upgrade','focus-cases','focus-cow');
+  games.classList.remove('focus-rocket','focus-mines','focus-premium','focus-arena','focus-upgrade','focus-cases','focus-cow','focus-arcade');
   games.classList.add('gameFocus','focus-'+kind);
   document.body.classList.add('game-focus');
   if($('gameFocusTitle'))$('gameFocusTitle').textContent=title||'Игра';
@@ -2865,9 +2871,9 @@ function mountCow(points){
  $('openCow').onclick=()=>{enterGameFocus('cow','Коровка · Бета');reset()};
  return {stop}
 }
-function exitGameFocus(){cowGame?.stop();lionSound.scene("home");lionArena.stop();
+function exitGameFocus(){window.lionArcade?.close();cowGame?.stop();lionSound.scene("home");lionArena.stop();
   stopFlight();
-  const games=$('games');if(games)games.classList.remove('gameFocus','focus-rocket','focus-mines','focus-premium','focus-arena','focus-upgrade','focus-cases','focus-cow');
+  const games=$('games');if(games)games.classList.remove('gameFocus','focus-rocket','focus-mines','focus-premium','focus-arena','focus-upgrade','focus-cases','focus-cow','focus-arcade');
   document.body.classList.remove('game-focus');
   ['rocketBox','minesBox','premiumBox'].forEach(id=>$(id)?.classList.remove('show'));
   window.scrollTo({top:0,behavior:'instant'});
@@ -2961,5 +2967,6 @@ renderGiftArt($('dailyBearArt'),{emoji:'🧸'});buildRewards();renderRocketAxis(
   };
 })();
 </script>
+
 </body>
 </html>
