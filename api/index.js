@@ -1049,6 +1049,46 @@ async function handleAdminCallback(q) {
   }
 }
 
+// Separate /start from opening the Mini App. Keep visit metadata out of the ledger.
+async function recordVisitor(user,kind) {
+  const id=String(user.id);
+  if(!/^[1-9][0-9]{0,15}$/.test(id))return;
+  const name=[user.first_name,user.last_name].filter(Boolean).join(' ').replace(/[\r\n\u202a-\u202e\u2066-\u2069]/g,' ').slice(0,120);
+  await redis(['EVAL',`
+    local now=tonumber(ARGV[1])
+    local old=tonumber(redis.call('ZSCORE',KEYS[1],ARGV[2]) or '0')
+    if now>=old then
+      redis.call('ZADD',KEYS[1],now,ARGV[2])
+      redis.call('HSET',KEYS[2],'name',ARGV[3],'username',ARGV[4])
+    end
+    local field=ARGV[5]
+    if now>tonumber(redis.call('HGET',KEYS[2],field) or '0') then
+      redis.call('HSET',KEYS[2],field,now)
+    end
+    if field=='last' and now<tonumber(redis.call('HGET',KEYS[2],'first') or '9999999999999') then
+      redis.call('HSET',KEYS[2],'first',now)
+    end
+    return 1
+  `,2,'lion:visitors','lion:visitor:'+id,Date.now(),id,name,String(user.username||'').slice(0,64),kind])
+    .catch(()=>console.error('Visitor tracking unavailable'));
+}
+
+async function listVisitors(offset) {
+  const raw=await redis(['EVAL',`
+    local ids=redis.call('ZREVRANGE',KEYS[1],ARGV[1],tonumber(ARGV[1])+24)
+    local rows={}
+    for _,id in ipairs(ids) do
+      local p=redis.call('HMGET','lion:visitor:'..id,'name','username','first','last','start')
+      table.insert(rows,{id=id,name=p[1],username=p[2],first=tonumber(p[3] or '0'),last=tonumber(p[4] or '0'),
+        start=tonumber(p[5] or '0'),balance=tonumber(redis.call('HGET','lion:user:'..id,'balance') or '0')})
+    end
+    return cjson.encode({total=redis.call('ZCARD',KEYS[1]),rows=rows})
+  `,1,'lion:visitors',offset]);
+  const data=JSON.parse(raw);
+  if(!Array.isArray(data.rows))data.rows=[];
+  return data;
+}
+
 async function welcome(request, update) {
   const m = update.message;
   if (m?.chat?.type !== 'private' || m.from?.is_bot || m.chat.id !== m.from?.id ||
@@ -1063,6 +1103,7 @@ async function welcome(request, update) {
   const common = {chat_id:m.chat.id, reply_markup:keyboard};
   const key = 'lion:welcome:' + update.update_id;
   if (!await redis(['SET',key,'1','NX','EX',86400])) return true;
+  await recordVisitor(m.from,'start');
   try {
     await telegram('sendAnimation', {...common, animation:origin+'/lion-welcome.mp4', caption:text});
   } catch {
@@ -1369,7 +1410,16 @@ async function handleAction(request, action) {
     if (userId === ADMIN_TELEGRAM_ID && process.env.VERCEL_ENV === 'production') {
       await ensureWebhook(request).catch(() => console.error('Admin webhook setup failed'));
     }
-    return reply(await getState(userId));
+    const state=await getState(userId);
+    if(request.headers.get('x-lion-launch')==='1')await recordVisitor(user,'last');
+    return reply(state);
+  }
+
+  if(action==='admin-visitors'){
+    assertAdmin(userId);
+    const {offset=0}=await readObject(request);
+    if(!Number.isSafeInteger(offset)||offset<0||offset>100000000)return reply({error:'INVALID_OFFSET'},400);
+    return reply(await listVisitors(offset));
   }
 
   if (action === 'admin-list-payments') {

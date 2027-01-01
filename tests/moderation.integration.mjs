@@ -436,4 +436,32 @@ for row in sys.stdin:
   assert.equal(redeemed.balance,10000000);
   await call('activate-promo',{code},409);
   assert.equal(await cmd('HGET',u,'balance'),'10000000');
+
+  await call('admin-visitors',{},403);
+  const visitors=async()=>call('admin-visitors',{},200,adminAuth);
+  assert.deepEqual((await visitors()).rows,[]);
+  await message(7,'/start');
+  const started=(await visitors()).rows[0];
+  assert.ok(started.start>0);
+  assert.equal(started.first,0);
+  assert.equal(started.balance,10000000);
+  async function visit(launch){
+    const user=JSON.stringify({id:7,first_name:'Test',username:'lion_test'});
+    const hash=createHmac('sha256',key).update('auth_date='+auth_date+'\nuser='+user).digest('hex');
+    const headers={authorization:'tma '+new URLSearchParams({user,auth_date,hash})};
+    if(launch)headers['X-Lion-Launch']='1';
+    const response=await api.fetch(new Request('https://example.invalid/api/index?action=state',{headers}));
+    assert.equal(response.status,200);
+    return Number(await cmd('HGET','lion:visitor:7','last'));
+  }
+  const first=await visit(true);
+  assert.ok(first>0);
+  assert.equal(await visit(false),first);
+  await new Promise(resolve=>setTimeout(resolve,10));
+  const last=await visit(true);
+  assert.ok(last>first);
+  await cmd('HSET',u,'balance','300');
+  const list=await visitors();
+  assert.equal(list.total,1);
+  assert.deepEqual(list.rows[0],{...started,name:'Test',username:'lion_test',first,last,balance:300});
 });
