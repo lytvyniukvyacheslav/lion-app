@@ -164,7 +164,7 @@ for row in sys.stdin:
   await message(7,'/ttrates fake');
   await click('tiktok_rates',7);
   assert.equal(messages.at(-1).chat_id,7);
-  assert.match(messages.at(-1).text,/чате Lion Gift/);
+  assert.match(messages.at(-1).text,/1 000 просмотров ролика с геймплеем Lion Gift.*1 доллара США в криптовалюте GRAM/);
   await message(42,'/ttrates Test price');
   await click('tiktok_rates',7);
   assert.match(messages.at(-1).text,/Test price/);

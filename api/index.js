@@ -1192,7 +1192,7 @@ async function tiktokMenu({message:m,callback_query:q,update_id}){
   try{
     const rates=await redis(['GET',tiktokKey]);
     await telegram('sendMessage',{chat_id:q.from.id,
-      text:'🎬 TikTok · Выплаты авторам за просмотры\n\n'+(rates||'Снимаешь ролики про Lion Gift? Узнай ставку за 1 000 просмотров и условия выплаты в чате Lion Gift.'),
+      text:'🎬 TikTok · Выплаты авторам за просмотры\n\n'+(rates||'За 1 000 просмотров ролика с геймплеем Lion Gift платим эквивалент 1 доллара США в криптовалюте GRAM.\n\nВопросы о выплатах можно задать в чате Lion Gift.'),
       reply_markup:{inline_keyboard:[[{text:'💬 Наш чат',url:'https://t.me/'+TASKS.chat.chatId.slice(1)}]]}});
   }catch(e){await redis(['DEL',key]);throw e}
   return true;
