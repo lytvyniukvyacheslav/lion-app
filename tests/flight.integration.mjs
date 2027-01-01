@@ -138,7 +138,15 @@ for row in sys.stdin:
   assert.equal((await stake(1)).error,'ROUND_MISMATCH');
   for(const n of [1,2,3,4])assert.equal(JSON.parse(await cmd('HGET','lion:user:'+n,'betHistory')).length,1);
   await call(2,'start',{roundId:next.id,bet,autoCents:140});
+  await cmd('HSET','lion:user:14','balance',25000);
+  const large={roundId:next.id,bet:25000,autoCents:140};
+  assert.equal((await call(14,'start',{...large,bet:25001})).error,'INSUFFICIENT_BALANCE');
+  assert.equal((await call(14,'start',large)).balance,0);
+  const pepe={...gift,key:'nft-plush-pepe'};
+  await cmd('HSET','lion:user:15','inventory',JSON.stringify([pepe]));
+  assert.equal((await call(15,'start',{...large,stakeGift:[pepe],bet:684699})).rocket.bet,684699);
   time+=50000;
+  assert.equal((await call(14)).balance,35000);
   assert.equal((await call(2)).balance,109);
   time=0;
   assert.ok((await call(5)).rocket.serverNow>1000000000000);

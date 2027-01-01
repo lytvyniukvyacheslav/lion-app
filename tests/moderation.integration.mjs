@@ -391,6 +391,13 @@ for row in sys.stdin:
   assert.deepEqual(soldAll.inventory,[random]);
   await call('sell-all',batchSale,409);
   assert.equal(Number(await cmd('HGET',u,'balance')),soldAll.balance);
+  await cmd('FLUSHDB');
+  await cmd('HSET',u,'balance',50000);
+  await call('mines-start',{bet:50001},402);
+  assert.equal((await call('mines-start',{bet:25000})).balance,25000);
+  await cmd('SET',marketKey,JSON.stringify({prices:{'nft-plush-pepe':{price:684699,at:Date.now()}}}));
+  const high={...cash,id:'9876543210abcdef',target:'nft-plush-pepe',targetPrice:684699,inputPrice:25000};
+  assert.equal((await call('upgrade-gift',high)).balance,0);
   { // Simulate Telegram refusing the admin notification, using only the fake DB.
   await cmd('FLUSHDB');
   await cmd('HSET',u,'inventory',JSON.stringify([caseGift]));

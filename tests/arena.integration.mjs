@@ -95,5 +95,11 @@ for row in sys.stdin:
   time+=7000;
   assert.equal((await call(3)).balance,368);
   assert.equal((await call(1)).reserve,118);
+  time+=5000;
+  const bigRound=(await call(1)).arena.id;
+  await cmd('HSET','lion:user:4','balance',25000);
+  assert.equal((await call(4,'join',25001,bigRound)).error,'INSUFFICIENT_BALANCE');
+  assert.equal((await call(4,'join',25000,bigRound)).balance,0);
+
 });
 

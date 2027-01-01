@@ -681,7 +681,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
   <h2 class="gamesTitle">🎮 ИГРЫ</h2><div class="gameCard"><div class="gameIcon">💠</div><div class="gameInfo"><h3>Апгрейд</h3><p>Сравни подарки и проверь шанс улучшения.</p><button class="playBtn" id="uOpen">Открыть</button></div></div>
 <section id="upBox" class="upCard">
 <div class="uHead"><strong>LION <em>UP</em></strong><select id="uMode" aria-label="Режим"><option value="real">Мой инвентарь</option><option value="balance">С баланса ⭐</option></select></div>
-<div id="uCash" hidden><span id="uBalance"></span><label>Ставка ⭐<input id="uAmount" type="number" min="1" max="10000" value="10" step="1" inputmode="numeric"></label></div><div id="uDial"><b id="uCenter"><strong id="uChance"></strong><small>ШАНС</small></b><i id="uDot" aria-hidden="true"></i></div>
+<div id="uCash" hidden><span id="uBalance"></span><label>Ставка ⭐<input id="uAmount" type="number" min="1" value="10" step="1" inputmode="numeric"></label></div><div id="uDial"><b id="uCenter"><strong id="uChance"></strong><small>ШАНС</small></b><i id="uDot" aria-hidden="true"></i></div>
 
 <div class="uPair">
 <label id="uSource" role="button" aria-haspopup="dialog" tabindex="0"><small id="uInputLabel" style="display:inline">Ваш подарок</small><span id="uLeft"></span></label><select hidden id="uFrom" aria-label="Ваш подарок"></select>
@@ -709,7 +709,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 
 <canvas width="640" height="640" id="aRing"></canvas>
 <div id="aPhase" role="status"></div>
-<label><input id="aAmount" type="number" inputmode="numeric" min="1" max="10000" value="10" aria-label="Ставка"><button id="aJoin" disabled>Войти</button></label>
+<label><input id="aAmount" type="number" inputmode="numeric" min="1" value="10" aria-label="Ставка"><button id="aJoin" disabled>Войти</button></label>
 <div id="aError" role="alert"></div>
 <div id="aSeats"></div>
 <details id="aAdmin" hidden><summary id="aReserve"></summary><small>Свободный резерв без текущей ставки бота. Пополнение с вашего баланса Lion.</small><label><input type="number" id="aFundAmount" min="1" max="10000" placeholder="⭐"><button id="aFund">Пополнить</button></label></details>
@@ -734,7 +734,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
     <div class="rocketRecentBlock"><div class="rocketRecentTitle">ПОСЛЕДНИЕ 10 РАУНДОВ</div><div class="rocketRecent" id="rocketRecent"></div></div>
     <div id="rocketFunding"><button id="betStars" aria-pressed="true">⭐ Звёзды</button><button id="betNft" aria-pressed="false">NFT из инвентаря</button></div>
     <div id="rocketNft" hidden><select id="wagerChoice" aria-label="Добавить NFT к ставке"></select><div id="wagerArt"></div><small id="wagerNote"></small></div>
-    <div class="betRow"><input class="betInput" id="rocketBet" type="number" inputmode="numeric" min="1" max="10000" value="10"><button class="maxBtn" id="rocketMax">MAX</button></div>
+    <div class="betRow"><input class="betInput" id="rocketBet" type="number" inputmode="numeric" min="1" value="10"><button class="maxBtn" id="rocketMax">MAX</button></div>
     <div id="flightGift" hidden></div><button id="sellRocket" hidden></button>
     <div class="flightAuto"><label><input id="flightAuto" type="checkbox">Автовывод</label><div><input id="autoLevel" aria-label="Коэффициент автовывода" type="text" inputmode="decimal" value="2,00" maxlength="5" disabled> ×</div></div>
     <div class="rocketActions"><button class="startRocket" id="rocketStart">СДЕЛАТЬ СТАВКУ</button><button class="startRocket" id="rocketClaimNFT" hidden disabled>ЗАБРАТЬ NFT</button><button class="cashout" id="rocketCashout" disabled>ЗАБРАТЬ ⭐</button></div>
@@ -753,7 +753,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
     <div class="minesGrid" id="minesGrid"></div>
     <div class="minesFunds">Баланс<strong id="minesBalance" role="status" aria-label="Баланс">—</strong></div>
     <div class="minesControls">
-      <div class="minesControl"><small>Ставка</small><div class="minesBetInputWrap"><input id="minesBetInput" class="minesBetInput" type="number" inputmode="numeric" min="1" max="10000" step="1" value="10" aria-label="Ставка от 1 до 10000"><span class="minesBetStar">⭐</span></div><div class="minesBetPicks"><button class="minesBetPick active" data-mines-bet="10">10</button><button class="minesBetPick" data-mines-bet="50">50</button><button class="minesBetPick" data-mines-bet="100">100</button><button class="minesBetPick" data-mines-bet="max">MAX</button></div></div>
+      <div class="minesControl"><small>Ставка</small><div class="minesBetInputWrap"><input id="minesBetInput" class="minesBetInput" type="number" inputmode="numeric" min="1" step="1" value="10" aria-label="Ставка от 1 звезды"><span class="minesBetStar">⭐</span></div><div class="minesBetPicks"><button class="minesBetPick active" data-mines-bet="10">10</button><button class="minesBetPick" data-mines-bet="50">50</button><button class="minesBetPick" data-mines-bet="100">100</button><button class="minesBetPick" data-mines-bet="max">MAX</button></div></div>
       <div class="minesControl"><small>Мины</small><div class="mineCountSimple"><strong>💣</strong><b>1</b></div></div>
       <div class="minesControl"><small>Возможный выигрыш</small><b id="minesWinLabel">10 ⭐</b></div>
     </div>
@@ -1476,7 +1476,7 @@ const showFlight=(()=>{
  };
 })();
 let useGift=false,selectedStakes=[],stakeList='';
-function eligibleStakes(){return saleList().filter(g=>g.withdrawOnly&&resale(g)<=10000)}
+function eligibleStakes(){return saleList().filter(g=>g.withdrawOnly)}
 function currentStakes(){
  const items=eligibleStakes().filter(g=>selectedStakes.includes(g.id));
  return items.length===selectedStakes.length?items:[]
@@ -1502,7 +1502,7 @@ function renderFunding(locked){
  items.forEach((g,i)=>{
    if(selectedStakes.includes(g.id))return;
    const opt=new Option((i+1)+'. '+g.name+' · '+resale(g)+' ⭐',g.id);
-   opt.disabled=total+resale(g)>10000;picker.add(opt)
+   picker.add(opt)
  });
  picker.disabled=locked||!items.length||chosen.length>=4;
  const art=$('wagerArt');art.replaceChildren();
@@ -1514,7 +1514,7 @@ function renderFunding(locked){
    art.append(tile)
  }
  $('wagerNote').textContent=accepted?'Ставка принята · '+total+' ⭐. Баланс не списан.':chosen.length?
- 'Всего '+total+' ⭐. При проигрыше сгорят все выбранные NFT. Нажми на предмет, чтобы убрать его.':'До 4 NFT на сумму до 10 000 ⭐.'
+ 'Всего '+total+' ⭐. При проигрыше сгорят все выбранные NFT. Нажми на предмет, чтобы убрать его.':'Можно выбрать до 4 NFT.'
 }
 $('betStars').onclick=()=>{useGift=false;selectedStakes=[];stakeList='';updateRocketButtons()};
 $('betNft').onclick=()=>{useGift=true;updateRocketButtons()};
@@ -1588,7 +1588,7 @@ function updateRocketButtons(){
  const collect=rocket?.status==='running'&&rocket.bet&&!rocket.cashoutMultiplier;
  const locked=flightBusy||!!rocket?.bet&&rocket.status!=='crashed';
  renderFunding(locked);
- $('rocketStart').disabled=!(ready&&entry)||!!(useGift&&(!currentStakes().length||saleTotal(currentStakes())>10000));
+ $('rocketStart').disabled=!(ready&&entry)||!!(useGift&&!currentStakes().length);
  $('rocketCashout').disabled=!(ready&&collect);
  $('rocketStart').hidden=!!collect;
  const claim=$('rocketClaimNFT');
@@ -1668,7 +1668,7 @@ async function flightAction(kind,nft=false){
      if(!items.length||items.length>4)return;
      body.stakeGift=items.map(({id,key})=>({id,key}));body.bet=saleTotal(items)
    }else body.bet=Number($('rocketBet').value);
-   if(!Number.isInteger(body.bet)||body.bet<1||body.bet>10000)return alert('Ставка от 1 до 10 000 ⭐');
+   if(!Number.isSafeInteger(body.bet)||body.bet<1)return alert('Введите целую ставку от 1 ⭐');
    if($('flightAuto').checked){
      const value=$('autoLevel').value.trim().replace(',','.');
      body.autoCents=Math.round(Number(value)*100);
@@ -1692,7 +1692,7 @@ $('openRocket').onclick=()=>{
  enterGameFocus('rocket','🚀 Rocket');$('rocketBox').classList.add('show');
  flightError='';flightOnline=false;updateRocketButtons();pollRocket();
 };
-$('rocketMax').onclick=()=>{$('rocketBet').value=Math.min(10000,Math.max(1,balance));updateRocketUI()};
+$('rocketMax').onclick=()=>{$('rocketBet').value=Math.max(1,balance);updateRocketUI()};
 $('rocketBet').addEventListener('input',updateRocketUI);
 $('rocketStart').onclick=()=>flightAction('start');
 $('rocketClaimNFT').onclick=()=>{
@@ -1746,7 +1746,7 @@ function renderMines(){
     betInput.disabled=running;
   }
   document.querySelectorAll('[data-mines-bet]').forEach(btn=>{
-    const v=btn.dataset.minesBet==='max'?Math.min(10000,Math.max(1,balance)):Number(btn.dataset.minesBet);
+    const v=btn.dataset.minesBet==='max'?Math.max(1,balance):Number(btn.dataset.minesBet);
     btn.classList.toggle('active',v===controlBet);
     btn.disabled=running;
   });
@@ -1766,17 +1766,16 @@ function renderMines(){
   if($('minesCashout'))$('minesCashout').disabled=!running||opened.size<1;
 }
 function normalizeMinesBet(raw){
-  const n=Math.floor(Number(raw));
-  if(!Number.isFinite(n))return null;
-  return Math.min(10000,Math.max(1,n));
+  const n=Number(raw);
+  return Number.isSafeInteger(n)&&n>=1?n:null;
 }
-document.querySelectorAll('[data-mines-bet]').forEach(btn=>btn.onclick=()=>{if(mines?.status==='running')return;const v=btn.dataset.minesBet;minesBet=v==='max'?Math.min(10000,Math.max(1,balance)):Number(v);if($('minesBetInput'))$('minesBetInput').value=minesBet;renderMines()});
+document.querySelectorAll('[data-mines-bet]').forEach(btn=>btn.onclick=()=>{if(mines?.status==='running')return;const v=btn.dataset.minesBet;minesBet=v==='max'?Math.max(1,balance):Number(v);if($('minesBetInput'))$('minesBetInput').value=minesBet;renderMines()});
 if($('minesBetInput')){
   $('minesBetInput').addEventListener('input',()=>{if(mines?.status==='running')return;const n=normalizeMinesBet($('minesBetInput').value);if(n!==null){minesBet=n;renderMines()}});
-  $('minesBetInput').addEventListener('blur',()=>{if(mines?.status==='running')return;const n=normalizeMinesBet($('minesBetInput').value);minesBet=n===null?1:n;$('minesBetInput').value=minesBet;renderMines()});
+  $('minesBetInput').addEventListener('blur',()=>{if(mines?.status==='running')return;const n=normalizeMinesBet($('minesBetInput').value);if(n!==null){minesBet=n;renderMines()}});
 }
 $('openMines').onclick=()=>{enterGameFocus('mines','💣 Мины 3×3');$('minesBox').classList.add('show');renderMines()};
-$('minesStart').onclick=async()=>{const n=normalizeMinesBet($('minesBetInput')?.value??minesBet);if(n===null||n<1||n>10000){alert('Ставка должна быть от 1 до 10000 ⭐');return}minesBet=n;if($('minesBetInput'))$('minesBetInput').value=minesBet;try{const d=await api('mines-start','POST',{bet:minesBet,mines:1});balance=Number(d.balance);mines=d.mines;update();renderMines()}catch(e){alert('Мины: '+(e.message==='INSUFFICIENT_BALANCE'?'Недостаточно ⭐':e.message==='BAD_BET'?'Ставка должна быть от 1 до 10000 ⭐':e.message))}};
+$('minesStart').onclick=async()=>{const n=normalizeMinesBet($('minesBetInput')?.value??minesBet);if(n===null){alert('Введите целую ставку от 1 ⭐');return}minesBet=n;if($('minesBetInput'))$('minesBetInput').value=minesBet;try{const d=await api('mines-start','POST',{bet:minesBet,mines:1});balance=Number(d.balance);mines=d.mines;update();renderMines()}catch(e){alert('Мины: '+(e.message==='INSUFFICIENT_BALANCE'?'Недостаточно ⭐':e.message==='BAD_BET'?'Введите целую ставку от 1 ⭐':e.message))}};
 $('minesGrid').onclick=async e=>{const c=e.target.closest('[data-mcell]');if(!c||!mines?.id||mines.status!=='running')return;c.disabled=true;try{const d=await api('mines-open','POST',{roundId:mines.id,cell:Number(c.dataset.mcell)});mines=d.mines;renderMines();lionSound.fx(d.code==='MINE'?'miss':'tile');if(d.code==='MINE'){await refreshState();setTimeout(()=>alert('💥 Мина! Ставка проиграна.'),100)}}catch(err){alert('Мины: '+err.message);renderMines()}};
 $('minesCashout').onclick=async()=>{if(!mines?.id)return;try{const d=await api('mines-cashout','POST',{roundId:mines.id});balance=Number(d.balance);mines=d.mines||{...mines,status:'cashedout',payout:d.payout,multiplier:d.multiplier};update();renderMines();alert(`✅ Забрано ${d.payout} ⭐ на x${Number(d.multiplier).toFixed(2)}`)}catch(e){alert('Мины: '+e.message)}};
 $('openPremium').onclick=()=>{$('openCases').click();selectCase(3)};
@@ -2240,7 +2239,7 @@ const upgrader=(()=>{
  const choices=[...baseGifts,...marketData.map(g=>({...g,key:'nft-'+g.slug,emoji:'💎',price:g.stars,withdrawOnly:true}))];
  let working=false;
  const cash=()=>mode.value==='balance',amount=$('uAmount');
- const valid=()=>Number.isInteger(+amount.value)&&+amount.value>=1&&+amount.value<=10000;
+ const valid=()=>Number.isSafeInteger(+amount.value)&&+amount.value>=1;
  const label=g=>g.emoji+' '+g.name+' · '+g.price.toLocaleString('ru-RU')+' ⭐ · '+giftRank(g)[0];
  let chosen=[],draft=[];
  const byId=id=>stakeGift(inventory.find(g=>g.id===id)||{});
@@ -2413,7 +2412,7 @@ const upgrader=(()=>{
   $('uChance').classList.toggle('compact',$('uChance').textContent.length>5);
   $('uResult').textContent=waiting(b)?b.name+' · Нет подтверждённой цены':pct?a.emoji+' → '+b.emoji+' '+b.name:'Нет подходящих подарков';
   $('uBalance').textContent='Баланс '+balance+' ⭐';
-  $('uRisk').textContent=waiting(b)?'Для ставки нужны свежая цена и вход через Telegram.':a&&!b?'Нет целей с шансом до 80%. Уменьшите ставку.':!a?(cash()?'Введите целую сумму от 1 до 10 000 ⭐':'Выберите подарок из инвентаря или ставку с баланса.'):
+  $('uRisk').textContent=waiting(b)?'Для ставки нужны свежая цена и вход через Telegram.':a&&!b?'Нет целей с шансом до 80%. Уменьшите ставку.':!a?(cash()?'Введите целую сумму от 1 ⭐':'Выберите подарок из инвентаря или ставку с баланса.'):
     (cash()?'Ставка списывается при любом результате.':'При успехе все выбранные предметы заменятся одним призом. При проигрыше они сгорят.')+(b?.withdrawOnly?' NFT · цена '+b.stars+' ⭐ · '+(b.via||'Lion Gift')+' · '+stamp(b.at||Date.parse('2026-12-31T23:42:00Z')):'');
   go.disabled=working||(!pct&&(cash()||!!a))||(cash()&&a&&a.price>balance);
   go.textContent=waiting(b)?'Ставка недоступна':cash()&&a?(a.price>balance?'Недостаточно звёзд':'Поставить '+a.price+' ⭐'):a?'Улучшить · '+a.price+' ⭐':'Выберите подарок';
@@ -2709,7 +2708,7 @@ const lionArena=(()=>{
    }));
    if(body||$('aError').textContent==='Нет связи. Повторяем…')$('aError').textContent='';
   }catch(e){
-   if(seq===revision&&token===session)$('aError').textContent=({BAD_BET:'Введите целое число от 1 до 10 000',INSUFFICIENT_BALANCE:'Недостаточно звёзд',RULES_CHANGED:'Правила изменились. Обновите игру.',ROUND_MISMATCH:'Раунд сменился',BETTING_CLOSED:'Приём закрыт',ALREADY_BET:'Вы уже участвуете'})[e.message]||(body?'Проверьте баланс и список игроков перед повтором':'Нет связи. Повторяем…');
+   if(seq===revision&&token===session)$('aError').textContent=({BAD_BET:action==='admin-arena-fund'?'Резерв можно пополнить на 1–10 000 ⭐':'Введите целую ставку от 1 ⭐',INSUFFICIENT_BALANCE:'Недостаточно звёзд',RULES_CHANGED:'Правила изменились. Обновите игру.',ROUND_MISMATCH:'Раунд сменился',BETTING_CLOSED:'Приём закрыт',ALREADY_BET:'Вы уже участвуете'})[e.message]||(body?'Проверьте баланс и список игроков перед повтором':'Нет связи. Повторяем…');
   }finally{
    if(seq===revision&&token===session){pending=false;timer=setTimeout(()=>sync(),data?.arena?.start?650:1400)}
   }

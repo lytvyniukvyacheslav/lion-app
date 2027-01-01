@@ -23,10 +23,8 @@ const CASE_COST = 30;
 const DAILY_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 const validTopup = amount => Number.isInteger(amount) && amount >= 10 && amount <= 10000;
 const ROCKET_GROWTH = 0.18;
-const MAX_ROCKET_BET = 10000;
 const PREMIUM_ROULETTE_COST = 70;
 const MINES_CELLS = 9;
-const MAX_MINES_BET = 10000;
 
 const PREMIUM_PRIZES = [
   { slot: 0, key: 'premium-cake', name: 'Торт', price: 50, chance: 22, emoji: '🎂' },
@@ -415,7 +413,7 @@ function safeMines(round) {
 async function minesStart(userId, bet, mineCount) {
   bet = Number(bet);
   mineCount = Number(mineCount);
-  if (!Number.isInteger(bet) || bet < 1 || bet > MAX_MINES_BET) return { error: 'BAD_BET' };
+  if (!Number.isSafeInteger(bet) || bet < 1) return { error: 'BAD_BET' };
 
   const round = {
     id: randomBytes(8).toString('hex'),
@@ -1788,7 +1786,7 @@ async function handleAction(request, action) {
   if (['rocket-status','rocket-start','rocket-cashout'].includes(action)) {
     const kind=action.slice(7);
     const body=kind==='status'?{}:await readObject(request);
-    if(kind==='start' && (!Number.isInteger(body.bet)||body.bet<1||body.bet>MAX_ROCKET_BET)){
+    if(kind==='start' && (!Number.isSafeInteger(body.bet)||body.bet<1)){
       return reply({error:'BAD_BET'},400);
     }
     if(kind!=='status' && (typeof body.roundId!=='string'||!/^[a-f0-9]{16}$/.test(body.roundId))){
