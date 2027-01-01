@@ -545,6 +545,28 @@ for row in sys.stdin:
   assert.equal(seated.arena.players[1].bet,1248);
   assert.deepEqual(JSON.parse(await cmd('HGET',u,'inventory')),[]);
   await call('arena-join',entry,409);
+  await cmd('FLUSHDB');
+  const lookup=()=>call('admin-last-topup',{userId:'7'},200,adminAuth);
+  const deposit=amount=>update({message:{from:{id:7},successful_payment:{
+    currency:'XTR',total_amount:amount,telegram_payment_charge_id:'pay'+amount,
+    invoice_payload:'lion:7:'+amount+':0123456789abcdef'}}});
+  await call('admin-last-topup',{userId:'7'},403);
+  await call('admin-refund-last',{userId:'7'},403);
+  await call('admin-last-topup',{userId:'7'},409,adminAuth);
+  await deposit(10);
+  await cmd('HDEL',u,'lastTopup');
+  const previous=await lookup();
+  assert.equal(previous.amount,10);
+  await deposit(50);
+  const refundLast=(p,status)=>call('admin-refund-last',{userId:'7',...p},status,adminAuth);
+  assert.equal((await refundLast(previous,409)).error,'TOPUP_CHANGED');
+  const lastPayment=await lookup();
+  assert.equal(lastPayment.chargeId,'pay50');
+  assert.equal((await refundLast(lastPayment,200)).balance,10);
+  assert.equal((await refundLast(lastPayment,409)).error,'ALREADY_REFUNDED');
+  assert.equal((await call('admin-last-topup',{userId:'7'},409,adminAuth)).error,'ALREADY_REFUNDED');
+  assert.equal(messages.filter(m=>m.telegram_payment_charge_id==='pay50').length,1);
+
 });
 
 test('Plinko expected return over every path and rounding threshold',async()=>{

@@ -809,6 +809,7 @@ async function creditSuccessfulPayment(payment, fromUserId) {
     end
     redis.call('SET', KEYS[1], ARGV[2])
     redis.call('LPUSH', KEYS[3], ARGV[3])
+    redis.call('HSET',KEYS[2],'lastTopup',ARGV[3])
     redis.call('LTRIM', KEYS[3], 0, 499)
     return change(KEYS[2], ARGV[1], 'payment')
   `;
@@ -851,7 +852,32 @@ async function listRecentPayments(limit = 50) {
   return payments;
 }
 
-export async function refundStarsPayment(targetUserId, chargeId) {
+// Backfill the per-user pointer from the legacy, newest-first payment list.
+async function latestTopup(id){
+  const charge=await redis(['EVAL',`
+    local last=redis.call('HGET',KEYS[1],'lastTopup')
+    if last then return last end
+    for _,c in ipairs(redis.call('LRANGE',KEYS[2],0,499)) do
+      local raw=redis.call('GET','lion:payment:'..c)
+      if raw then
+        local ok,p=pcall(cjson.decode,raw)
+        if ok and type(p)=='table' and tostring(p.userId)==ARGV[1] then
+          redis.call('HSET',KEYS[1],'lastTopup',c)
+          return c
+        end
+      end
+    end
+    return false
+  `,2,userKey(id),'lion:payments',String(id)]);
+  if(!charge)return {error:'NO_TOPUP'};
+  const p=await getStoredPayment(charge);
+  if(!p||p.userId!==id||p.chargeId!==charge||p.currency!=='XTR'||!validTopup(p.amount))
+    return {error:'PAYMENT_NOT_VERIFIED'};
+  if(p.refundedAt||await redis(['GET',refundKey(charge)]))return {error:'ALREADY_REFUNDED'};
+  return {chargeId:charge,amount:p.amount,createdAt:p.createdAt};
+}
+
+export async function refundStarsPayment(targetUserId, chargeId, latestOnly=false) {
   targetUserId = Number(targetUserId);
   chargeId = String(chargeId || '').trim();
 
@@ -876,7 +902,12 @@ export async function refundStarsPayment(targetUserId, chargeId) {
     return {error:'PAYMENT_NOT_VERIFIED'};
   }
   const amount = stored.amount;
-  const lock = await redis(['SET', 'lion:refund-lock:' + chargeId, '1', 'NX', 'EX', 120]);
+  const lock = latestOnly ? await redis(['EVAL',`
+    if redis.call('HGET',KEYS[1],'lastTopup')~=ARGV[1] then return 'CHANGED' end
+    return redis.call('SET',KEYS[2],'1','NX','EX',120)
+  `,2,userKey(targetUserId),'lion:refund-lock:'+chargeId,chargeId])
+    : await redis(['SET', 'lion:refund-lock:' + chargeId, '1', 'NX', 'EX', 120]);
+  if(lock==='CHANGED')return {error:'TOPUP_CHANGED'};
   if (lock !== 'OK') return {error:'REFUND_PENDING'};
   if (await redis(['GET', refundKey(chargeId)])) return {error:'ALREADY_REFUNDED'};
 
@@ -1471,6 +1502,20 @@ async function handleAction(request, action) {
     const url = new URL(request.url);
     const limit = Number(url.searchParams.get('limit') || 50);
     return reply({ payments: await listRecentPayments(limit) });
+  }
+
+  if(action==='admin-last-topup'||action==='admin-refund-last'){
+    assertAdmin(userId);
+    const body=await readObject(request);
+    const id=Number(body.userId);
+    if(!/^[1-9]\d*$/.test(String(body.userId))||!Number.isSafeInteger(id))
+      return reply({error:'INVALID_USER_ID'},400);
+    const p=await latestTopup(id);
+    if(p.error)return reply(p,409);
+    if(action==='admin-last-topup')return reply(p);
+    if(p.chargeId!==body.chargeId||p.amount!==body.amount)return reply({error:'TOPUP_CHANGED'},409);
+    const result=await refundStarsPayment(id,p.chargeId,true);
+    return reply(result,result.error?409:200);
   }
 
   if (action === 'admin-refund-stars') {

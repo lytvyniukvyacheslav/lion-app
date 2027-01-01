@@ -900,11 +900,10 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
   <div id="adminPromoList" class="adminList"></div>
   <div class="adminRefund">
     <div class="adminRefundTitle">↩️ ВОЗВРАТ TELEGRAM STARS</div>
-    <div class="adminRefundHint">Нужны Telegram User ID и telegram_payment_charge_id из успешного платежа. Секрет должен совпадать с REFUND_ADMIN_SECRET в Vercel.</div>
-    <input id="refundUserId" class="adminInput" inputmode="numeric" placeholder="Telegram User ID">
-    <input id="refundChargeId" class="adminInput" autocomplete="off" placeholder="telegram_payment_charge_id">
-    <input id="refundAdminSecret" class="adminInput" type="password" autocomplete="off" placeholder="REFUND_ADMIN_SECRET">
-    <button id="refundStarsBtn" class="adminRefundBtn">ВЕРНУТЬ STARS</button>
+    <div class="adminRefundHint">Последнее пополнение вернётся игроку в Telegram. С баланса Lion Gift спишется та же сумма, даже если баланс станет отрицательным.</div>
+    <input id="refundUserId" class="adminInput" inputmode="numeric" autocomplete="off" placeholder="Telegram ID игрока">
+    <button id="refundLookup" class="adminRefundBtn" style="background:#364671">Найти последнее пополнение</button>
+    <button id="refundStarsBtn" class="adminRefundBtn" hidden>Подтвердить возврат</button>
     <div id="refundStarsMsg" class="promoMsg"></div>
   </div>
   <button id="adminClose" class="closeBtn secondary" style="width:100%;margin-top:14px">Закрыть</button>
@@ -1304,64 +1303,43 @@ $('adminPromoCode').addEventListener('input',e=>{e.target.value=String(e.target.
 $('adminCreatePromo').onclick=async()=>{const code=String($('adminPromoCode').value||'').trim().toUpperCase(),reward=Number($('adminPromoReward').value||0),limit=Number($('adminPromoLimit').value||0),rawExp=$('adminPromoExpires').value,expiresAt=rawExp?new Date(rawExp).getTime():0;const b=$('adminCreatePromo'),m=$('adminPromoMsg');m.className='promoMsg';if(code.length<3){m.textContent='Введите код минимум из 3 символов';m.classList.add('err');return}if(!Number.isInteger(reward)||reward<1||reward>10000000){m.textContent='Введите целую награду от 1 до 10 000 000 ⭐';m.classList.add('err');return}b.disabled=true;m.textContent='Создаём…';try{const d=await api('admin-create-promo','POST',{code,reward,limit,expiresAt});m.textContent='Промокод '+d.promo.code+' создан ✅';m.className='promoMsg ok';$('adminPromoCode').value='';await loadAdminPromos()}catch(e){m.textContent='Ошибка: '+e.message;m.className='promoMsg err'}finally{b.disabled=false}};
 $('adminPromoList').onclick=async e=>{const b=e.target.closest('[data-admin-toggle]');if(!b)return;b.disabled=true;try{await api('admin-set-promo-active','POST',{code:b.dataset.adminToggle,active:b.dataset.active!=='1'});await loadAdminPromos()}catch(err){alert('Ошибка: '+err.message);b.disabled=false}};
 
-if($('refundStarsBtn'))$('refundStarsBtn').onclick=async()=>{
-  if(!isAdmin)return;
-  const userId=String($('refundUserId').value||'').trim();
-  const chargeId=String($('refundChargeId').value||'').trim();
-  const secret=String($('refundAdminSecret').value||'');
-  const msg=$('refundStarsMsg');
-  const btn=$('refundStarsBtn');
-
+{
+ const input=$('refundUserId'),find=$('refundLookup'),btn=$('refundStarsBtn'),msg=$('refundStarsMsg');
+ let preview=null;
+ const reset=()=>{preview=null;btn.hidden=true;msg.textContent=''};
+ input.oninput=reset;
+ $('adminClose').addEventListener('click',reset);
+ async function refund(confirming){
+  const userId=input.value.trim();
+  if(!isAdmin||find.disabled)return;
+  if(!/^[1-9]\d*$/.test(userId)||!Number.isSafeInteger(Number(userId))){reset();msg.textContent='Введите Telegram ID цифрами';return}
+  if(confirming&&preview?.userId!==userId)return reset();
+  const order=preview;
+  reset();
+  input.disabled=find.disabled=btn.disabled=true;
   msg.className='promoMsg';
-  if(!userId||!chargeId||!secret){
-    msg.textContent='Заполни User ID, charge ID и секрет.';
-    msg.classList.add('err');
-    return;
-  }
-  if(!confirm('Точно вернуть Telegram Stars по этому платежу?')){
-    return;
-  }
-
-  btn.disabled=true;
-  msg.textContent='Возвращаем Stars…';
-
+  msg.textContent=confirming?'Возвращаем Stars…':'Ищем платёж…';
   try{
-    const response=await fetch('/api/refund-stars',{
-      method:'POST',
-      headers:{
-        'Content-Type':'application/json'
-      },
-      body:JSON.stringify({
-        user_id:Number(userId),
-        telegram_payment_charge_id:chargeId,
-        secret
-      })
-    });
-
-    let result={};
-    try{ result=await response.json(); }catch(_){}
-
-    if(!response.ok||!result.ok){
-      throw new Error(
-        result?.telegram?.description ||
-        result?.message ||
-        result?.error ||
-        ('HTTP '+response.status)
-      );
-    }
-
-    msg.textContent='Stars успешно возвращены ✅';
-    msg.className='promoMsg ok';
-    $('refundChargeId').value='';
-  }catch(err){
-    msg.textContent=err instanceof TypeError
-      ? 'Ошибка: запрос refund не отправлен (R2). '+err.message
-      : 'Ошибка: '+err.message;
-    msg.className='promoMsg err';
-  }finally{
-    btn.disabled=false;
-  }
-};
+   if(confirming){
+    const r=await api('admin-refund-last','POST',order);
+    if(!r.refunded)throw Error();
+    msg.textContent='Возвращено '+r.amount+' ⭐ игроку '+userId+'. Баланс в игре '+r.balance+' ⭐';
+   }else{
+    const p=await api('admin-last-topup','POST',{userId});
+    if(input.value.trim()!==userId||!$('adminModal').classList.contains('show'))return reset();
+    preview={userId,chargeId:p.chargeId,amount:p.amount};
+    msg.textContent='ID '+userId+' · '+new Date(p.createdAt).toLocaleString('ru-RU')+' · '+p.amount+' ⭐';
+    btn.textContent='Подтвердить возврат '+p.amount+' ⭐';
+    btn.hidden=false;
+   }
+  }catch(e){
+   msg.className='promoMsg err';
+   msg.textContent=({NO_TOPUP:'Пополнение не найдено в доступной истории.',ALREADY_REFUNDED:'Последнее пополнение уже возвращено.',TOPUP_CHANGED:'Появился новый платёж. Повторите поиск.',REFUND_PENDING:'Возврат уже обрабатывается.',PAYMENT_NOT_VERIFIED:'Не удалось проверить платёж.',RATE_LIMIT:'Слишком много запросов. Попробуйте позже.'})[e.message]||(confirming?'Статус возврата неизвестен. Проверьте транзакции Telegram.':'Не удалось загрузить платёж.');
+  }finally{input.disabled=find.disabled=btn.disabled=false}
+ }
+ find.onclick=()=>refund(false);
+ btn.onclick=()=>refund(true);
+}
 
 document.querySelectorAll('[data-task-open]').forEach(b=>b.onclick=()=>{const id=b.dataset.taskOpen;const url=id==='channel'?'https://t.me/Liongiftsnews':'https://t.me/Liongiftchat';if(tg&&typeof tg.openTelegramLink==='function')tg.openTelegramLink(url);else window.open(url,'_blank')});
 document.querySelectorAll('[data-task-check]').forEach(b=>b.onclick=async()=>{const id=b.dataset.taskCheck;if(tasks&&tasks[id])return;taskChecking=id;renderTasks();try{const data=await api('check-task','POST',{task:id});applyState(data);alert(data.taskAlready?'Награда уже получена ✅':`Начислено +${Number(data.reward||4)} ⭐ ✅`)}catch(e){if(e.message==='NOT_SUBSCRIBED')alert(id==='channel'?'Сначала подпишитесь на канал @Liongiftsnews':'Сначала вступите в чат @Liongiftchat');else if(e.message==='TASK_CHECK_FAILED')alert('Не удалось проверить подписку. Попробуйте ещё раз.');else alert('Ошибка: '+e.message)}finally{taskChecking='';renderTasks()}});
@@ -3087,53 +3065,6 @@ exitGameFocus();document.querySelectorAll('.n').forEach(x=>x.classList.remove('a
 if(tg){tg.ready();tg.expand();const u=tg.initDataUnsafe&&tg.initDataUnsafe.user;if(u){$('pname').textContent=[u.first_name,u.last_name].filter(Boolean).join(' ');$('pid').textContent='ID: '+u.id;if(Number(u.id)===OWNER_TELEGRAM_ID){isAdmin=true;document.body.classList.add('ownerView');if($('adminOpen')){$('adminOpen').classList.add('show');$('adminOpen').style.display='block';}}}}
 renderGiftArt($('dailyBearArt'),{emoji:'🧸'});buildRewards();renderRocketAxis();;renderMines();update();setInterval(()=>{updateDailyUI();updateShareTaskUI()},1000);refreshState();
 </script>
-  <script>
-(() => {
-  const API_URL = '/api/refund-stars';
-
-  window.refundTelegramStars = async function(userId, chargeId, secret) {
-    if (!userId || !chargeId) {
-      alert('Потрібні User ID та Telegram payment charge ID');
-      return;
-    }
-
-    try {
-      const response = await fetch(API_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          user_id: Number(userId),
-          telegram_payment_charge_id: String(chargeId),
-          secret
-        })
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.ok) {
-        console.error('Refund error:', result);
-        alert('Помилка повернення Stars: ' +
-          (result?.telegram?.description ||
-           result?.message ||
-           result?.error ||
-           'Unknown error'));
-        return;
-      }
-
-      alert('✅ Telegram Stars успішно повернено');
-      return result;
-    } catch (error) {
-      console.error(error);
-      alert(error instanceof TypeError
-        ? 'Запит refund не відправлено (R2): ' + error.message
-        : 'Помилка запиту: ' + error.message);
-    }
-  };
-})();
-</script>
-
 <script src="/plinko.js?v=4"></script>
 </body>
 </html>
