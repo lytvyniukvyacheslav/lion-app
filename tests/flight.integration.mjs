@@ -56,6 +56,28 @@ for row in sys.stdin:
   await call(6,'start',{roundId,bet:500});
   await cmd('HSET','lion:user:7','balance',10);
   await call(7,'start',{roundId,bet:10});
+  const gift={key:'nft-instant-ramen',id:'abcd1234abcd1234',source:'nft-case',withdrawOnly:true,price:357};
+  const order={roundId,bet:624,stakeGift:{id:gift.id,key:gift.key}};
+  const key='lion:user:8';
+  await cmd('HSET',key,'balance',0,'inventory',JSON.stringify([gift]));
+  assert.equal((await call(8,'start',{...order,bet:357})).error,'PRICE_CHANGED');
+  assert.equal((await call(8,'start',{...order,stakeGift:null})).error,'NFT_UNAVAILABLE');
+  assert.equal((await call(10,'start',order)).error,'NFT_UNAVAILABLE');
+  await cmd('HSET',key,'withdrawals',JSON.stringify([{gift,status:'pending'}]));
+  assert.equal((await call(8,'start',order)).error,'NFT_UNAVAILABLE');
+  assert.deepEqual(JSON.parse(await cmd('HGET',key,'inventory')),[gift]);
+  await cmd('HDEL',key,'withdrawals');
+  const accepted=await call(8,'start',order);
+  assert.equal(accepted.balance,0);
+  assert.equal(accepted.rocket.stakeId,gift.id);
+  assert.equal(accepted.rocket.bet,624);
+  assert.equal((await call(8,'start',order)).error,'ALREADY_BET');
+  assert.equal(await cmd('HGET',key,'inventory'),'[]');
+  assert.equal((await call(1)).rocket.players.at(-1).stakeId,undefined);
+  for(const id of [11,12]){
+    await cmd('HSET','lion:user:'+id,'balance',25,'inventory',JSON.stringify([gift]));
+    await call(id,'start',{...order,autoCents:id===11?150:0});
+  }
   time+=5000;
   assert.equal((await stake(5)).error,'BETTING_CLOSED');
   assert.equal((await take(5)).error,'NO_BET');
@@ -69,6 +91,9 @@ for row in sys.stdin:
   assert.deepEqual(JSON.parse(await cmd('HGET','lion:user:6','inventory')),[nftOut.rocket.gift]);
   assert.equal((await call(7,'cashout',{roundId,nft:true})).balance,13);
   assert.equal(await cmd('HGET','lion:user:7','inventory'),null);
+  const fromItem=await call(8,'cashout',{roundId,nft:true});
+  assert.equal(fromItem.balance+fromItem.rocket.gift.price,811);
+  assert.equal(JSON.parse(await cmd('HGET',key,'betHistory'))[0].stakeName,'Instant Ramen');
   const result=await take(1);
   assert.equal(result.balance,103);
   assert.equal(result.rocket.status,'running');
@@ -85,6 +110,9 @@ for row in sys.stdin:
   assert.equal(end.rocket.status,'crashed');
   assert.equal(end.rocket.crashAt,3);
   assert.equal(end.balance,90);
+  assert.equal((await call(11)).balance,25+936);
+  assert.equal((await call(12)).balance,25);
+  assert.equal(await cmd('HGET','lion:user:12','inventory'),'[]');
   assert.equal((await call(4)).balance,110);
   assert.equal((await call(1)).balance,103);
   assert.equal((await take(3)).error,'ROCKET_CRASHED');
