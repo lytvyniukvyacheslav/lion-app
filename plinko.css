@@ -1,4 +1,16 @@
 #plinkoRoom{display:none}
+#plinkoRoom button.plinkoPayout{
+ position:absolute;inset:0 0 32px;margin:auto;width:86%;height:fit-content;
+ display:grid;justify-items:center;gap:5px;padding:16px 10px;
+ background:linear-gradient(155deg,#203856,#0b1328 85%);
+ border:1px solid #8cacda88;border-radius:20px;
+ box-shadow:0 10px 36px #030814aa;overflow-wrap:anywhere
+}
+#plinkoRoom .plinkoPayout[data-outcome=win]{border-color:#f8cf72;background:linear-gradient(150deg,#185359,#091629)}
+#plinkoRoom .plinkoPayout strong{font:900 clamp(26px,8vw,38px)/1.15 system-ui;color:#ffdf8d;max-width:100%}
+#plinkoRoom .plinkoPayout small{font:600 14px system-ui;color:#deebff}
+#plinkoRoom .plinkoPayout[data-outcome=win] small{color:#80ffd8}
+#plinkoRoom .plinkoPayout i{position:absolute;right:12px;top:6px;font:20px system-ui;color:#d4e2fc}
 #games.focus-plinko #plinkoRoom{display:block;--accent:#6ff2f0;--shade:#184e72;padding-bottom:70px;max-width:440px;margin:auto}
 #plinkoRoom *{box-sizing:border-box}
 #plinkoRoom .track{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0 14px;font-size:14px}

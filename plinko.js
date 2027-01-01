@@ -45,6 +45,21 @@
    root.querySelector('.go').disabled=locked;
  }
  function result(text){root.querySelector('.notice').textContent=text}
+ function showPayout(payout,cost){
+   const net=payout-cost;
+   const card=document.createElement('button');
+   card.type='button';
+   card.className='plinkoPayout';
+   card.dataset.outcome=net>0?'win':net<0?'loss':'draw';
+   card.innerHTML='<span></span><strong></strong><small></small><i aria-hidden="true">×</i>';
+   card.querySelector('span').textContent=net>0?'Твой выигрыш':net===0?'Ставка вернулась':'Выплата за раунд';
+   card.querySelector('strong').textContent=fmt(payout)+' ⭐';
+   card.querySelector('small').textContent='Итог со ставкой '+(net>0?'+':'')+fmt(net)+' ⭐';
+   card.title='Скрыть результат';
+   card.onclick=()=>card.remove();
+   root.querySelector('.stage').append(card);
+   animate(card,[{opacity:0,transform:'scale(.8)'},{opacity:1,transform:'scale(1.03)'},{transform:'scale(1)'}],320);
+ }
  $('plinkoOpen').onclick=()=>{
    $('home').classList.remove('active');$('games').classList.add('active');
    enterGameFocus('plinko','Плинко');render()
@@ -56,6 +71,7 @@
  };
  root.onclick=async e=>{
    if(!e.target.closest('.go')||locked)return;
+   root.querySelector('.plinkoPayout')?.remove();
    stake=Number($('plinkoStake').value);
    balls=Number($('ballCount').value);
    const cost=stake*balls;
@@ -78,7 +94,7 @@
      $('labBall').style.visibility='hidden';
      template.style.visibility='visible';
      lionSound.fx('tile');
-          result('В игре '+fmt(cost)+' ⭐');
+     result('В игре '+fmt(cost)+' ⭐');
      await Promise.all(drops.map(async({path,slot},i)=>{
        if(i)await delay(i*105);
        if(rev!==revision)return;
@@ -94,6 +110,7 @@
      if(rev!==revision)return;
 
      result(message);
+     showPayout(payout,cost);
      root.querySelector('.track strong').textContent=fmt(balance)+' ⭐';
      lionSound.fx(payout>=cost?'prize':'miss')
    }catch(err){
