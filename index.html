@@ -170,7 +170,7 @@
 .adminOpen{display:none;width:100%;margin-top:14px;border:1px solid #f0a51d;border-radius:15px;padding:13px;background:linear-gradient(90deg,rgba(245,158,11,.18),rgba(250,204,21,.12));color:#ffd970;font-weight:1000}
 .adminOpen.show{display:block}.adminOpen{font-size:14px!important;min-height:48px}
 .adminModal{text-align:left;max-height:82vh;overflow:auto}
-#rtpPanel,#rateNotice{padding:12px;background:#121529;color:#ffdf93;border-radius:16px;margin:10px 0;font-size:13px;line-height:1.5}
+#rtpPanel{padding:12px;background:#121529;color:#ffdf93;border-radius:16px;margin:10px 0;font-size:13px;line-height:1.5}
 #rtpPanel select{width:100%;margin:10px 0;padding:10px;color:white;background:#262e50;border-radius:10px}
 #rateButtons{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 #rateButtons button{padding:12px 0;font-size:13px;border:0;border-radius:10px;background:#303854;color:white}
@@ -633,7 +633,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 </style></head>
 <body>
 <div class="app">
-<div id="rateNotice" hidden></div><div class="top"><div class="brand"><div class="logo"><img src="/lion-avatar.png" alt="Lion"></div><b>Lion Gift</b></div><button aria-label="Пополнить баланс" class="balanceBtn" id="balanceBtn"><small>Баланс</small><strong id="balance">0 ⭐</strong></button></div>
+<div class="top"><div class="brand"><div class="logo"><img src="/lion-avatar.png" alt="Lion"></div><b>Lion Gift</b></div><button aria-label="Пополнить баланс" class="balanceBtn" id="balanceBtn"><small>Баланс</small><strong id="balance">0 ⭐</strong></button></div>
 
 <section id="home" class="page active">
 <div class="hubHead">Главная<button type="button" id="homePay">Пополнить ↗</button></div>
@@ -752,7 +752,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
   </div>
   <div class="rocketBox" id="rocketBox">
     <div class="rocketTopStats">
-      <div class="rocketStat"><small id="roundRate">Ставка</small><b><span class="starDot">★</span><span id="rocketStakeTop">10</span></b></div>
+      <div class="rocketStat"><small>Ставка</small><b><span class="starDot">★</span><span id="rocketStakeTop">10</span></b></div>
       <div class="divider"></div>
       <div class="rocketStat" style="text-align:right"><small>Всего</small><b style="justify-content:flex-end"><span class="starDot">★</span><span id="rocketBalanceTop">0</span></b></div>
     </div>
@@ -1032,9 +1032,6 @@ function showRates(rates){
   const v=rates[k]||0;
   return rateNames[k]+' '+(k==='arena'?rateText(v)+' · комиссия '+Math.max(0,10-v*.9)+'%':k==='plinko'?rateText(v)+' · RTP '+(70+v*.7)+'%':k==='rocket'?rateText(v)+' · шанс дожить до ×2 ≈ '+(.92*(1+v/100)*.97/2.01*100).toFixed(1)+'%':rateText(v));
  };
- const active=rows.filter(k=>rates[k]);
- $('rateNotice').hidden=!active.length;
- $('rateNotice').textContent='Новые раунды · '+active.map(description).join(' · ')+' · В кейсах и апгрейде действуют пределы призов и шансов.';
  const selected=rateGame.value==='all'?rows:[rateGame.value];
  $('rateStatus').textContent=selected.map(description).join(' · ');
  for(const b of $('rateButtons').children)b.setAttribute('aria-pressed',String(selected.every(k=>(rates[k]||0)===Number(b.value))));
@@ -1733,7 +1730,6 @@ function updateRocketButtons(){
 function acceptFlight(data,confirmed=false){
  const prev=rocket;
  rocket=data.rocket;
- $('roundRate').textContent=rocket.rate?'Шанс ×2 ≈ '+(.92*(1+rocket.rate/100)*.97/2.01*100).toFixed(1)+'%':'Ставка';
  lionSound.flight(rocket.status==='running'&&inFlightRoom(),rocket.current);
  if(prev?.id===rocket.id&&prev.status==='running'&&rocket.status==='crashed')lionSound.fx('miss');
  flightTime=performance.now();flightOnline=true;
@@ -3138,6 +3134,6 @@ renderGiftArt($('dailyBearArt'),{emoji:'🧸'});buildRewards();renderRocketAxis(
 })();
 </script>
 
-<script src="/plinko.js?v=3"></script>
+<script src="/plinko.js?v=4"></script>
 </body>
 </html>

@@ -16,7 +16,7 @@
    const pins=Array.from({length:8},(_,i)=>Array.from({length:i+1},(_,j)=>`<circle cx="${180+20*(2*j-i)}" cy="${30+30*i}" r="4" fill="#d8f9ff"/>`).join('')).join('');
    return `<div class="stage"><svg class="board" viewBox="0 0 360 278" aria-label="Плинко, восемь рядов"><defs><radialGradient id="spark" cx=".3" cy=".3" r=".7"><stop stop-color="#fff"/><stop offset="1" stop-color="#ff9550"/></radialGradient></defs>${pins}<circle id="labBall" cx="180" cy="9" r="9" fill="url(#spark)"/></svg>
    <div class="slots">${mult.map(m=>`<b>${m}×</b>`).join('')}</div></div>
-   <p>Каждый шар падает независимо. Средняя выплата — 70% на длинной дистанции. Дробная часть выплаты за шар — шанс получить ещё 1 ⭐.</p>
+   <p>Каждый шар падает независимо. Дробная часть выплаты за шар — шанс получить ещё 1 ⭐.</p>
    <div id="ballStake"></div><div id="ballSplit"></div>
    <div class="field"><label for="ballCount">Шариков</label><select id="ballCount">${Array.from({length:10},(_,i)=>'<option '+(balls===i+1?'selected':'')+'>'+(i+1)+'</option>').join('')}</select></div>
    ${wager(launchLabel(stake),'За шар ⭐')}`
