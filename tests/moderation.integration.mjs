@@ -464,4 +464,31 @@ for row in sys.stdin:
   const list=await visitors();
   assert.equal(list.total,1);
   assert.deepEqual(list.rows[0],{...started,name:'Test',username:'lion_test',first,last,balance:300});
+
+  const ballBatch={id:'a'.repeat(32),stake:30,count:10};
+  await call('plinko',{...ballBatch,count:11},400);
+  await call('plinko',{...ballBatch,stake:0.5},400);
+  await call('plinko',{...ballBatch,stake:31},402);
+  const ballRound=await call('plinko',ballBatch);
+  assert.equal(ballRound.drops.length,10);
+  assert.equal(ballRound.row.bet,300);
+  assert.equal(ballRound.balance,ballRound.drops.reduce((sum,d)=>sum+d.amount,0));
+  assert.deepEqual(await call('plinko',ballBatch),ballRound);
+  assert.equal(Number(await cmd('HGET',u,'balance')),ballRound.balance);
+  const plinkoHistory=JSON.parse(await cmd('HGET',u,'betHistory'));
+  assert.equal(plinkoHistory.filter(r=>r.id===ballBatch.id).length,1);
+  assert.equal(plinkoHistory[0].game,'plinko');
+});
+
+test('Plinko expected return over every path and rounding threshold',async()=>{
+  const {factors}=await import('../lib/plinko.js');
+  for(const stake of [1,7,20,100,1001]){
+    let sum=0;
+    for(let path=0;path<256;path++){
+      const slot=path.toString(2).split('1').length-1;
+      const cents=factors[slot]*stake;
+      for(let r=0;r<100;r++)sum+=Math.floor(cents/100)+Number(r<cents%100);
+    }
+    assert.equal(sum,256*70*stake);
+  }
 });

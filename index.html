@@ -617,7 +617,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 #nftVault.binary #nftSpin{font-size:15px}
 #caseDetail .binaryGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 #caseDetail .binaryGrid .reward:last-child .emoji{height:64px;color:#a5b2ce;line-height:64px}
-</style></head>
+</style><link rel="stylesheet" href="/plinko.css"></head>
 <body>
 <div class="app">
 <div class="top"><div class="brand"><div class="logo"><img src="/lion-avatar.png" alt="Lion"></div><b>Lion Gift</b></div><button aria-label="Пополнить баланс" class="balanceBtn" id="balanceBtn"><small>Баланс</small><strong id="balance">0 ⭐</strong></button></div>
@@ -625,6 +625,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 <section id="home" class="page active">
 <div class="hubHead">Главная<button type="button" id="homePay">Пополнить ↗</button></div>
 <div id="hub">
+<button type="button" id="plinkoOpen" style="--glow:#137888;grid-column:1/-1">Плинко<span>1–10 шаров · ⭐ ↗</span><img src="nft/ion-gem.webp" alt=""></button>
 <button type="button" id="dailyLink">Ежедневный кейс<span id="dailyStatus">К кейсу →</span><img src="nft/toy-bear.webp" alt=""></button>
 <button type="button" id="casesHub" data-game="openCases" style="--glow:#7143c8">Кейсы<span>Выбрать ↗</span><img src="nft/loot-bag.webp" alt=""></button>
 <button type="button" data-game="uOpen" style="--glow:#28695e">Апгрейд<span>↗</span><img src="nft/plush-pepe.webp" alt=""></button>
@@ -638,7 +639,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 <section id="games" class="page">
   <div class="gameFocusBar" id="gameFocusBar"><button class="gameFocusBack" id="gameBack">‹ Назад</button><div class="gameFocusTitle" id="gameFocusTitle">Игра</div></div>
 <template id="cowSlot"></template>
-<div id="arcade"></div>
+<div id="plinkoRoom"></div><div id="arcade"></div>
 <div id="caseRoom">
 <button id="openCases" hidden></button>
 <div class="caseFunds">Баланс <output id="caseBalance"></output></div>
@@ -916,7 +917,7 @@ function badge(g){
  return rank?'<span class="giftRank" style="color:'+rank[1]+'">'+rank[0]+'</span>':''
 }
 function showStats(){
- const rows=betHistory.filter(r=>['arena','rocket','mines'].includes(r.game)&&['win','loss'].includes(r.outcome));
+ const rows=betHistory.filter(r=>['arena','rocket','mines','plinko'].includes(r.game)&&['win','loss','draw'].includes(r.outcome));
  const wins=rows.filter(r=>r.outcome==='win').length;
  const value=rows.reduce((n,r)=>n+Number(r.payout||0)-Number(r.bet||0),0);
  const best=Math.max(0,...rows.map(r=>Number(r.payout||0)));
@@ -992,7 +993,7 @@ function renderInv(){
   }
   if(!withdrawals.length){$('withdrawals').innerHTML=''}else{$('withdrawals').innerHTML='<div class="withdrawList"><h3 style="margin:8px 0 0">ЗАЯВКИ НА ВЫВОД</h3>'+withdrawals.slice(0,10).map(w=>{const g=giftBy(w.gift||{});const txt=w.status==='done'?'Отправлено ✅':w.status==='rejected'?'Отклонено ❌':'Ожидает вывода ⏳';return `<div class="withdrawRow"><div><b>${nftMarkup(g)} ${g.name}</b><div class="price">#${w.id}</div></div><div class="status ${w.status}">${txt}</div></div>`}).join('')+'</div>'}}
 function fmtWhen(ts){if(!ts)return '';const d=new Date(Number(ts));const pad=n=>String(n).padStart(2,'0');return `${pad(d.getDate())}.${pad(d.getMonth()+1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`}
-function renderBetHistory(){const box=$('betHistory');if(!box)return;if(!betHistory.length){box.innerHTML='<div class="empty">Пока ставок нет</div>';return}box.innerHTML='<div class="historyList">'+betHistory.slice(0,20).map(row=>{const game=row.game==='arena'?'🟣 Lion Arena':row.game==='rocket'?'🚀 Rocket':row.game==='mines'?'💣 Мины 3×3':row.game==='premium-roulette'?'🎁 Премиум-кейс 70':'🎮 Игра';const mult=Number(row.multiplier||row.crashAt||1).toFixed(2);const win=row.outcome==='win';const topRight=fmtWhen(row.finishedAt||row.createdAt||row.startedAt);const line2=row.game==='mines'&&!win?'Попалась мина':row.game==='arena'?'Банк '+row.pot+' ⭐':win?`Забрал на x${mult}`:`Ракета разбилась на x${mult}`;const result=row.gift?row.gift.name+' + '+Number(row.stars||0)+' ⭐':win?`+${Number(row.payout||0)} ⭐ ✅`:`-${Number(row.bet||0)} ⭐ ❌`;return `<div class="historyRow"><div class="historyTop"><div class="historyGame">${game}</div><div class="historyWhen">${topRight}</div></div><div class="historyMeta"><div>Ставка: ${row.stakeName?row.stakeName+" · ":""}${Number(row.bet||0)} ⭐</div><div>${line2}</div></div><div class="historyResult ${win?'win':'loss'}">${result}</div></div>`}).join('')+'</div>'}
+function renderBetHistory(){const box=$('betHistory');if(!box)return;if(!betHistory.length){box.innerHTML='<div class="empty">Пока ставок нет</div>';return}box.innerHTML='<div class="historyList">'+betHistory.slice(0,20).map(row=>{const game=row.game==='plinko'?'🔵 Плинко':row.game==='arena'?'🟣 Lion Arena':row.game==='rocket'?'🚀 Rocket':row.game==='mines'?'💣 Мины 3×3':row.game==='premium-roulette'?'🎁 Премиум-кейс 70':'🎮 Игра';const mult=Number(row.multiplier||row.crashAt||1).toFixed(2);const win=row.outcome==='win';const topRight=fmtWhen(row.finishedAt||row.createdAt||row.startedAt);const line2=row.game==='plinko'?row.count+' × '+row.stake+' ⭐':row.game==='mines'&&!win?'Попалась мина':row.game==='arena'?'Банк '+row.pot+' ⭐':win?`Забрал на x${mult}`:`Ракета разбилась на x${mult}`;const result=row.game==='plinko'?'Выплата '+row.payout+' ⭐ · Итог '+(row.payout>row.bet?'+':'')+(row.payout-row.bet)+' ⭐':row.gift?row.gift.name+' + '+Number(row.stars||0)+' ⭐':win?`+${Number(row.payout||0)} ⭐ ✅`:`-${Number(row.bet||0)} ⭐ ❌`;return `<div class="historyRow"><div class="historyTop"><div class="historyGame">${game}</div><div class="historyWhen">${topRight}</div></div><div class="historyMeta"><div>Ставка: ${row.stakeName?row.stakeName+" · ":""}${Number(row.bet||0)} ⭐</div><div>${line2}</div></div><div class="historyResult ${win?'win':'loss'}">${result}</div></div>`}).join('')+'</div>'}
 
 let launchPending=true;
 async function api(action,method='GET',body){if(!initData)throw new Error('Открой Lion внутри Telegram');const r=await fetch('/api/index?action='+encodeURIComponent(action),{method,headers:{Authorization:'tma '+initData,...(action==='state'&&launchPending?{'X-Lion-Launch':'1'}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});const data=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(data.error||'Ошибка сервера');e.data=data;throw e}if(action==='state')launchPending=false;return data}
@@ -1001,7 +1002,7 @@ function applyState(s){
  if(s.isAdmin===true&&s.arcadeBeta&&!window.arcadeOwner){
    window.arcadeOwner=s.arcadeBeta;
    const css=document.createElement('link');css.rel='stylesheet';css.href='/arcade.css?v=1';document.head.append(css);
-   const script=document.createElement('script');script.src='/arcade.js?v=2';script.onerror=()=>{window.arcadeOwner=null};document.body.append(script)
+   const script=document.createElement('script');script.src='/arcade.js?v=3';script.onerror=()=>{window.arcadeOwner=null};document.body.append(script)
  }
  if(s.isAdmin===true&&s.cowBeta&&!cowGame){
    $('cowSlot').insertAdjacentHTML('beforebegin',s.cowBeta.room);
@@ -1975,7 +1976,7 @@ const lionSound=(()=>{
 
 function enterGameFocus(kind,title){lionSound.scene(kind);
   const games=$('games');if(!games)return;
-  games.classList.remove('focus-rocket','focus-mines','focus-premium','focus-arena','focus-upgrade','focus-cases','focus-cow','focus-arcade');
+  games.classList.remove('focus-rocket','focus-mines','focus-premium','focus-arena','focus-upgrade','focus-cases','focus-cow','focus-arcade','focus-plinko');
   games.classList.add('gameFocus','focus-'+kind);
   document.body.classList.add('game-focus');
   if($('gameFocusTitle'))$('gameFocusTitle').textContent=title||'Игра';
@@ -2925,9 +2926,9 @@ function mountCow(points){
  $('openCow').onclick=()=>{enterGameFocus('cow','Коровка · Бета');reset()};
  return {stop}
 }
-function exitGameFocus(){window.lionArcade?.close();cowGame?.stop();lionSound.scene("home");lionArena.stop();
+function exitGameFocus(){window.closePlinko?.();window.lionArcade?.close();cowGame?.stop();lionSound.scene("home");lionArena.stop();
   stopFlight();
-  const games=$('games');if(games)games.classList.remove('gameFocus','focus-rocket','focus-mines','focus-premium','focus-arena','focus-upgrade','focus-cases','focus-cow','focus-arcade');
+  const games=$('games');if(games)games.classList.remove('gameFocus','focus-rocket','focus-mines','focus-premium','focus-arena','focus-upgrade','focus-cases','focus-cow','focus-arcade','focus-plinko');
   document.body.classList.remove('game-focus');
   ['rocketBox','minesBox','premiumBox'].forEach(id=>$(id)?.classList.remove('show'));
   window.scrollTo({top:0,behavior:'instant'});
@@ -3022,5 +3023,6 @@ renderGiftArt($('dailyBearArt'),{emoji:'🧸'});buildRewards();renderRocketAxis(
 })();
 </script>
 
+<script src="/plinko.js"></script>
 </body>
 </html>

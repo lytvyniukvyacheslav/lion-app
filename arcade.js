@@ -2,7 +2,6 @@
 window.lionArcade=(()=>{
  const root=$('arcade'), games={
    battle:['Битва кейсов','heroic-helmet','#ebad61','#673c44'],
-   plinko:['Плинко','ion-gem','#6ff2f0','#184e72'],
    dragon:['Дракон','chill-flame','#a6ef83','#235646'],
    merge:['NFT Merge','magic-potion','#d5abff','#56368c'],
    vault:['Таинственный сейф','input-key','#ffdc7b','#67462c']
@@ -14,9 +13,9 @@ window.lionArcade=(()=>{
  const initial=window.arcadeOwner;
  const fresh=()=>({funds:initial.funds,items:{...initial.items},dragon:null,log:{}});
  let state=fresh(),mounted=false,mode='',revision=0,locked=false,storageOK=true;
- let balls=1,stake=100,players=2,box=cases[0],chosen='instant-ramen',vaultIndex=0;
+ let stake=100,players=2,box=cases[0],chosen='instant-ramen',vaultIndex=0;
  const targets=initial.targets.map(k=>catalog.get(k));
- const {mult,levels}=initial;
+ const {levels}=initial;
  const fmt=n=>n.toLocaleString('ru-RU');
  const art=k=>nftMarkup({slug:k});
  const random=n=>{
@@ -68,18 +67,6 @@ window.lionArcade=(()=>{
      <p>У всех одинаковые кейсы. Ты играешь против ботов. Все NFT получает участник с самым дорогим призом. При равенстве — жеребьёвка среди лидеров.</p>
      <button class="go" data-play="start">Начать битву · ${fmt(box.cost)} ⭐</button>`
  }
- function launchLabel(amount){
-   const count=balls===1?'шар':balls<5?'шара':'шаров';
-   return Number.isSafeInteger(amount)&&amount>0?'Бросить '+balls+' '+count+' · '+fmt(amount*balls)+' ⭐':'Введи целую ставку'
- }
- function plinkoView(){
-   const pins=Array.from({length:8},(_,i)=>Array.from({length:i+1},(_,j)=>`<circle cx="${180+20*(2*j-i)}" cy="${30+30*i}" r="4" fill="#d8f9ff"/>`).join('')).join('');
-   return `<div class="stage"><svg class="board" viewBox="0 0 360 278" aria-label="Плинко, восемь рядов"><defs><radialGradient id="spark" cx=".3" cy=".3" r=".7"><stop stop-color="#fff"/><stop offset="1" stop-color="#ff9550"/></radialGradient></defs>${pins}<circle id="labBall" cx="180" cy="9" r="9" fill="url(#spark)"/></svg>
-   <div class="slots">${mult.map(m=>`<b>${m}×</b>`).join('')}</div></div>
-   <p>Каждый шар падает независимо. Выплату за каждый шар округляем вниз.</p>
-   <div class="field"><label for="ballCount">Шариков</label><select id="ballCount">${Array.from({length:10},(_,i)=>'<option '+(balls===i+1?'selected':'')+'>'+(i+1)+'</option>').join('')}</select></div>
-   ${wager(launchLabel(stake),'За шар ⭐')}`
- }
  function dragonView(){
    const d=state.dragon,step=d?.step||0;
    return `<div class="stage"><span class="big" id="wyrm">🐲</span><strong class="caption">Этаж ${step+1} из 8 · ×${levels[step]}</strong>
@@ -106,7 +93,7 @@ window.lionArcade=(()=>{
    <div class="choices" style="--n:5">${Array.from({length:5},(_,i)=>`<button class="tile" data-play="key" data-value="${i}">🔑<small class="hint">${i+1}</small></button>`).join('')}</div></div>
    <p>Нажатие на ключ стоит ${fmt(cost)} тестовых ⭐. Один из пяти ключей открывает сейф с NFT. После каждой попытки замок меняется.</p>`
  }
- const views={battle:battleView,plinko:plinkoView,dragon:dragonView,merge:mergeView,vault:vaultView};
+ const views={battle:battleView,dragon:dragonView,merge:mergeView,vault:vaultView};
  function render(){
    const [, ,accent,shade]=games[mode];
    root.style.setProperty('--accent',accent);root.style.setProperty('--shade',shade);
@@ -117,21 +104,6 @@ window.lionArcade=(()=>{
  function animate(el,frames,duration=450){
    if(el&&el.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)el.animate(frames,{duration,easing:'ease-in-out'})
  }
- function fall(path,ball){
-   const frames=[];
-   let x=180;
-   for(let i=0;i<8;i++){
-     const dx=path[i]?20:-20,y=17+30*i;
-     for(let f=0;f<12;f++){
-       const t=f/12;
-       frames.push({transform:`translate(${x-180+dx*t}px,${y-9+30*t-42*t*(1-t)}px)`})
-     }
-     x+=dx
-   }
-   const end=`translate(${x-180}px,257px)`;
-   frames.push({transform:end});ball.style.transform=end;
-   animate(ball,frames,1800)
- }
  function pay(n){
    if(!Number.isSafeInteger(n)||n<1||n>state.funds)throw Error('Проверь сумму ставки и тестовый баланс.');
    state.funds-=n
@@ -141,7 +113,7 @@ window.lionArcade=(()=>{
    let message='',won=false,wait=600;
    if(action==='reset'){
      if(confirm('Сбросить все пять тестовых игр, включая незавершённый раунд?')){
-       state=fresh();chosen='instant-ramen';balls=1;stake=100;save();render()
+       state=fresh();chosen='instant-ramen';stake=100;save();render()
      }
      return
    }
@@ -164,36 +136,6 @@ window.lionArcade=(()=>{
        tile.classList.add('turn');lionSound.fx('tile')
      }
      $('duel').children[winner].classList.add('win');wait=1300
-   }else if(mode==='plinko'){
-     if(!Number.isSafeInteger(stake)||stake<1||!Number.isInteger(balls)||balls<1||balls>10)throw Error('Проверь ставку и количество шаров.');
-     const cost=stake*balls;
-     pay(cost);
-     const drops=Array.from({length:balls},()=>{
-       const path=Array.from({length:8},()=>random(2));
-       const slot=path.reduce((a,b)=>a+b,0);
-       return {path,slot,amount:Math.floor(stake*Math.round(mult[slot]*10)/10)}
-     });
-     const payout=drops.reduce((sum,d)=>sum+d.amount,0);
-     state.funds+=payout;won=payout>=cost;
-     message=drops.map(d=>'×'+mult[d.slot]).join(' · ')+' — выплата '+fmt(payout)+' ⭐';
-     save(message);
-     const template=$('labBall');
-     template.remove();
-     result('В игре '+fmt(cost)+' ⭐');
-     await Promise.all(drops.map(async({path,slot},i)=>{
-       if(i)await delay(i*105);
-       if(rev!==revision)return;
-       const ball=template.cloneNode();
-       ball.removeAttribute('id');
-       root.querySelector('.board').append(ball);
-       fall(path,ball);
-       await delay(1800);
-       if(rev!==revision)return;
-       root.querySelector('.slots').children[slot].classList.add('lit');
-       ball.remove()
-     }));
-     if(rev!==revision)return;
-     wait=650
    }else if(mode==='dragon'){
      const d=state.dragon;
      if(!d&&action==='start'){
@@ -231,11 +173,6 @@ window.lionArcade=(()=>{
    }
    save(message);result(message);lionSound.fx(won?'prize':'miss');await delay(wait)
  }
- root.oninput=e=>{
-   if(locked||mode!=='plinko')return;
-   balls=Number($('ballCount').value);
-   root.querySelector('.go').textContent=launchLabel(Number($('labBet').value))
- };
  root.onchange=e=>{
    if(locked)return;
    if(e.target.id==='labBox'){box=cases.find(c=>c.id===e.target.value);render()}
