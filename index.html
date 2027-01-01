@@ -456,6 +456,9 @@ body.game-focus .top{display:none}
 #tripleBuy:disabled{opacity:.5}
 #tripleResult{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:10px 0;font:600 12px system-ui;text-align:center}
 #tripleResult>div{background:#08152aaa;border-radius:14px;padding:10px 2px;overflow-wrap:anywhere;min-height:95px}
+#tripleResult>div{display:flex;flex-direction:column;gap:6px;min-width:0}
+#caseDetail #tripleResult .sellDrop{margin:auto 0 0;width:100%;min-width:0;padding:8px 1px;border:1px solid #51dfb855;border-radius:11px;background:#155346;color:#d4fff0;font:700 12px/1.4 system-ui;white-space:pre-line;min-height:48px}
+#caseDetail #tripleResult .sellDrop:disabled{opacity:.65}
 #tripleResult b{display:grid;place-items:center;height:59px;font-size:30px}
 #tripleResult img{width:52px!important;height:52px!important;object-fit:contain}
 #tripleResult small{grid-column:1/-1;color:#bbd2ff;font-size:13px}
@@ -1209,21 +1212,24 @@ $('inventory').onclick=async e=>{const p=e.target.closest('[data-upgrade]'),s=e.
  if(!item||!stakeGift(item)){await prices();return}
  upgrader.openGift(item.id);
  return
-}if(s){
+}if(s)await sellOwned(s);
+ if(w)openWithdrawal(w.dataset.withdraw)
+};
+async function sellOwned(s){
  const g=inventory.find(item=>item.id===s.dataset.sell);
  if(!g)return;
  const expected=resale(g);
  if(!expected){await prices();return}
  if(g.withdrawOnly&&!confirm('Продать '+g.name+' за '+expected+' ⭐ на баланс Lion? После продажи вывести подарок нельзя.'))return;
  s.disabled=true;
- try{applyState(await api('sell-inventory','POST',{id:g.id,expected}))}
+ try{applyState(await api('sell-inventory','POST',{id:g.id,expected}));return expected}
  catch(err){
   await refreshState();
   if(err.message==='PRICE_CHANGED'){await prices();alert('Цена изменилась или устарела. Продажа отменена.')}
   else alert('Проверьте баланс и инвентарь перед повтором.')
  }
-}if(w)openWithdrawal(w.dataset.withdraw)
-};
+ finally{if(s.isConnected)s.disabled=false}
+}
 const wdDialog=$('wdDialog');
 let wdItem='',wdBusy=false;
 const wdErrors={
@@ -1927,7 +1933,16 @@ const detail=$('caseDetail'),shelf=$('caseShelf');
 detail.append($('premiumBox'));
 const triple=document.createElement('button'),results=document.createElement('div');
 triple.id='tripleBuy';results.id='tripleResult';results.setAttribute('role','status');
+function syncDropSales(){
+ for(const btn of document.querySelectorAll('#tripleResult .sellDrop[data-sell]')){
+   const g=inventory.find(x=>x.id===btn.dataset.sell);
+   const amount=g&&resale(g);
+   btn.disabled=busy||premiumBusy||!g;
+   btn.textContent=!g?'Недоступно':amount?'Продать\n+'+amount+' ⭐':'Обновить цену'
+ }
+}
 function syncTriple(){
+ syncDropSales();
  const btn=$('tripleBuy');
  if(btn)btn.disabled=busy||premiumBusy||!!pending||!initData||balance<Number(btn.dataset.cost)
 }
@@ -1964,7 +1979,26 @@ function setupTriple(id,entry,unit,pool){
        });
        await new Promise(done=>setTimeout(done,65+i*3))
      }
-     tiles.forEach((cell,j)=>paint(cell,data.prizes[j]));
+     tiles.forEach((cell,j)=>{
+       const g=data.prizes[j];
+       paint(cell,g);
+       if(!g.id||g.nothing||g.key==='premium-nft')return;
+       const btn=document.createElement('button');
+       btn.type='button';btn.className='sellDrop';btn.dataset.sell=g.id;
+       btn.disabled=true;btn.textContent='Загрузка…';
+       btn.onclick=async()=>{
+         if(busy||premiumBusy||btn.disabled)return;
+         busy=true;update();
+         try{
+           const amount=await sellOwned(btn);
+           if(amount){
+             delete btn.dataset.sell;btn.disabled=true;
+             btn.textContent='Продано\n+'+amount+' ⭐'
+           }
+         }finally{busy=false;update()}
+       };
+       cell.append(btn)
+     });
      const count=data.prizes.filter(g=>!g.nothing).length;
      const note=document.createElement('small');
      note.textContent=count?'Добавлено в инвентарь: '+count+' из 3':'Все три кейса пустые';
@@ -2051,7 +2085,7 @@ async function prices(){
   }
   flightRewards.sort((a,b)=>b.stars-a.stars||a.slug.localeCompare(b.slug));
   $('marketStamp').textContent='Прайс от '+stamp(data.at)+' · '+data.count+' NFT.';
-  drawMarket();upgrader.refresh();caseSale(pending);if(inventory.some(g=>g.withdrawOnly)){renderInv();showStats()}
+  syncDropSales();drawMarket();upgrader.refresh();caseSale(pending);if(inventory.some(g=>g.withdrawOnly)){renderInv();showStats()}
  }catch{$('marketStamp').textContent='Нет связи с источником. Последние сохранённые цены.'}
  finally{fetchingMarket=false}
 }
