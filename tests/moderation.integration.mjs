@@ -248,7 +248,7 @@ for row in sys.stdin:
   assert.equal(await cmd('HGET',u,'inventory'),'[]');
 
   await cmd('HSET',u,'balance','398','withdrawals','[]','pending','');
-  const glow={caseId:'glow',cost:1499};
+  const glow={caseId:'glow',cost:1178};
   await call('nft-case',{caseId:'glow',cost:399},409);
   await call('nft-case',glow,402);
   await cmd('HSET',u,'balance','2500');
@@ -320,7 +320,7 @@ for row in sys.stdin:
   await put();
   assert.equal((await upgrade(force(418),u,multi)).won,false);
   assert.deepEqual(JSON.parse(await cmd('HGET',u,'inventory')),[group[4]]);
-  for(const [caseId,cost] of [['dessert',1146],['orbit',1913],['lux',4277],['frost',1598],['magic',1670],['knight',3360]]){
+  for(const [caseId,cost] of [['dessert',901],['orbit',1503],['lux',3360],['frost',1256],['magic',1312],['knight',2640]]){
     await cmd('HSET',u,'balance','8000','pending','');
     const result=await call('nft-case',{caseId,cost});
     assert.equal(result.balance,8000-cost);
@@ -348,7 +348,7 @@ for row in sys.stdin:
     assert.equal(JSON.parse(await cmd('HGET',u,'upgradeLog')).length,count-1);
     console.log('API upgrade confirmed',count);
   }
-  for(const [caseId,cost,key] of [['cup',91,'trophy'],['snake',266,'nft-lunar-snake'],['skull',596,'nft-electric-skull'],['locket',2338,'nft-heart-locket'],['pepe',6225,'nft-plush-pepe']]){
+  for(const [caseId,cost,key] of [['cup',72,'trophy'],['snake',209,'nft-lunar-snake'],['skull',469,'nft-electric-skull'],['locket',1837,'nft-heart-locket'],['pepe',4891,'nft-plush-pepe']]){
     await cmd('HSET',u,'balance','8000','pending','');
     await call('nft-case',{caseId,cost:cost-1},409);
     const result=await call('nft-case',{caseId,cost});
@@ -359,23 +359,23 @@ for row in sys.stdin:
     else assert.equal(JSON.parse(held).id,result.prize.id);
   }
   await cmd('FLUSHDB');
-  const batch={kind:'nft-case',caseId:'glow',total:4497,attempt:'a'.repeat(32)};
-  await cmd('HSET',u,'balance','4496');
+  const batch={kind:'nft-case',caseId:'glow',total:glow.cost*3,attempt:'a'.repeat(32)};
+  await cmd('HSET',u,'balance',batch.total-1);
   await call('triple-case',batch,402);
   await cmd('HSET',u,'balance','5000');
-  await call('triple-case',{...batch,total:1499},409);
+  await call('triple-case',{...batch,total:glow.cost},409);
   const three=await call('triple-case',batch);
-  assert.equal(three.balance,503);
+  assert.equal(three.balance,5000-batch.total);
   assert.equal(new Set(three.prizes.map(g=>g.id)).size,3);
   await call('triple-case',batch,409);
   assert.deepEqual(JSON.parse(await cmd('HGET',u,'inventory')),three.prizes);
   assert.equal(await cmd('HGET',u,'opened'),'3');
   await call('triple-case',{kind:'open-case',total:90,attempt:'b'.repeat(32)});
-  assert.equal(await cmd('HGET',u,'balance'),'413');
+  assert.equal(await cmd('HGET',u,'balance'),String(4910-batch.total));
   const flightGift={...three.prizes[0],source:'rocket'};
   await cmd('HSET',u,'inventory',JSON.stringify([flightGift]));
   const saleRocket=await call('sell-inventory',{id:flightGift.id,expected:flightGift.price});
-  assert.equal(saleRocket.balance,413+flightGift.price);
+  assert.equal(saleRocket.balance,4910-batch.total+flightGift.price);
   const batchSale={ids:[source.id,flightGift.id],expected:source.price+flightGift.price};
   await cmd('HSET',u,'inventory',JSON.stringify([source,flightGift,random]),'sold','0');
   await call('sell-all',{...batchSale,expected:1},409);
