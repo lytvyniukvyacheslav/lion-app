@@ -482,6 +482,15 @@ body.game-focus .top{display:none}
 #flightGift img,.mineSeat img{width:40px!important;height:40px!important;object-fit:contain;vertical-align:middle}
 #flightGift small{display:block;color:#c2d9fa;margin-top:3px;font-size:12px}
 #rocketBox .rocketActions [hidden]{display:none!important}
+#rocketBox .rocketActions #rocketClaimNFT{
+ background:linear-gradient(145deg,#fff195,#ffc64d 65%,#ffa62e)!important;color:#211735!important;
+ border:2px solid #fff4ad!important;box-shadow:0 3px 15px #ffb63360,inset 0 -3px #c86a1638;
+ padding:8px 3px!important;font:900 clamp(14px,4vw,18px)/1.15 system-ui!important;
+ text-shadow:none!important;white-space:normal;touch-action:manipulation
+}
+#rocketClaimNFT:enabled::before{content:'💎';display:block;font-size:23px;line-height:1.2;margin-bottom:3px}
+#rocketBox .rocketActions #rocketClaimNFT:disabled{background:#263551!important;color:#dce7ff!important;border-color:#536587!important;opacity:1!important;box-shadow:none}
+#rocketBox .rocketActions #rocketClaimNFT:active{transform:scale(.97)}
 #rocketCashout{touch-action:none;-webkit-touch-callout:none;user-select:none;position:relative;overflow:hidden}
 #rocketCashout.holding:after{content:"";position:absolute;bottom:0;left:0;background:#fff;height:5px;width:100%;transform-origin:left;animation:fillHold .45s linear}
 @keyframes fillHold{from{transform:scaleX(0)}to{transform:scaleX(1)}}
