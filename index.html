@@ -630,6 +630,18 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 #upBox #uQuick button[data-mult]{padding:10px 0;margin:0;min-width:0;font-weight:800}
 #upBox #uQuick button[aria-pressed=true]{background:#ffda67;color:#171126}
 #upBox #uQuick #uAll{grid-column:1/-1;margin:0;justify-self:end}
+</style><style>
+.assetsCard{background:#141b35;border:1px solid #344267;border-radius:16px;margin:12px 0;text-align:left;padding:14px;color:white}
+.assetsCard summary{font-weight:800;cursor:pointer}
+.assetsCard summary small{float:right;color:#9abafb}
+.assetsCard p,.assetsCard code{color:#b7c6e3;line-height:1.5;font-size:13px}
+.assetsCard code{display:block;overflow-wrap:anywhere;margin:10px 0;user-select:text;-webkit-user-select:text}
+.assetsCard button:not(#tonButton *){background:#304575;border:0;border-radius:12px;color:white;padding:12px;margin:3px 0;font-weight:700}
+.assetsCard button:disabled{opacity:.5}
+#ownedList a{display:flex;align-items:center;gap:12px;color:white;border-top:1px solid #ffffff18;text-decoration:none;padding:10px 0;font-size:14px;overflow-wrap:anywhere}
+#ownedList img{width:52px;height:52px;object-fit:contain}
+#ownedList small{display:block;color:#ffda84;margin-top:5px}
+#tonAmount{font-size:22px}
 </style></head>
 <body>
 <div class="app">
@@ -851,6 +863,20 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
       <div class="stat"><small>Кейсов открыто</small><b id="pcases">0</b></div>
       <div class="stat"><small>Продано</small><b id="psold">0</b></div>
     </div>
+    <details class="assetsCard" id="myCollectibles">
+      <summary>🎁 Мои NFT <small>Telegram</small></summary>
+      <p>Коллекционные подарки, доступные боту. Оценка по каталогу Lion Gift на 31.12.2026 без наценки. Рыночная цена может отличаться.</p>
+      <div id="ownedList"></div><p id="ownedStatus" role="status"></p>
+      <button id="ownedMore">Загрузить</button>
+    </details>
+    <details class="assetsCard" id="myTon">
+      <summary>💎 Кошелёк <small>TON</small></summary>
+      <p>Только просмотр. Для проверки баланса публичный адрес передаётся в TON Center. Игровой баланс не изменится.</p>
+      <div id="tonButton"></div><p id="tonStatus" role="status"></p>
+      <div id="tonInfo" hidden><strong id="tonAmount"></strong><code id="tonAddress"></code>
+        <button id="tonCopy">Копировать адрес</button> <button id="tonRefresh">Обновить</button>
+      </div>
+    </details>
     <h3>Статистика игр</h3>
 <div class="rangeHint">Арена, Ракета и Мины за последние 50 записей истории. Стоимость инвентаря рассчитана по доступным ценам продажи.</div>
 <div id="playerStats"></div><details class="upCard"><summary>Последние апгрейды</summary><div id="upgradeHistory"></div></details><details class="upCard"><summary>🛡 Как распознать мошенника</summary><p>Не отправляй коды входа, пароли и подарки для «проверки» аккаунта. Если кто-то обещает гарантированную победу или просит оплатить разблокировку приза в личке, прекрати переписку.</p></details>
@@ -3065,6 +3091,7 @@ exitGameFocus();document.querySelectorAll('.n').forEach(x=>x.classList.remove('a
 if(tg){tg.ready();tg.expand();const u=tg.initDataUnsafe&&tg.initDataUnsafe.user;if(u){$('pname').textContent=[u.first_name,u.last_name].filter(Boolean).join(' ');$('pid').textContent='ID: '+u.id;if(Number(u.id)===OWNER_TELEGRAM_ID){isAdmin=true;document.body.classList.add('ownerView');if($('adminOpen')){$('adminOpen').classList.add('show');$('adminOpen').style.display='block';}}}}
 renderGiftArt($('dailyBearArt'),{emoji:'🧸'});buildRewards();renderRocketAxis();;renderMines();update();setInterval(()=>{updateDailyUI();updateShareTaskUI()},1000);refreshState();
 </script>
+<script src="/assets-profile.js?v=1"></script>
 <script src="/plinko.js?v=4"></script>
 </body>
 </html>

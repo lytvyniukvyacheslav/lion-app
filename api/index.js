@@ -1479,6 +1479,23 @@ async function handleAction(request, action) {
   const denied = await moderation.check(userId,bucket,read ? 120 : bucket === 'admin' ? 10 : 40);
   if (denied) return reply({error:denied},denied==='BLOCKED'?403:429);
 
+  if(action==='my-collectibles'){
+    const {offset=''}=await readObject(request);
+    if(typeof offset!=='string'||offset.length>1024)return reply({error:'BAD_OFFSET'},400);
+    try{
+      const page=await telegram('getUserGifts',{user_id:userId,offset,limit:24,
+        exclude_unlimited:true,exclude_limited_upgradable:true,exclude_limited_non_upgradable:true});
+      const gifts=[];
+      for(const item of page.gifts){
+        if(item.type!=='unique'||!item.gift)continue;
+        const {base_name,name,number}=item.gift;
+        const ref=catalog.find(g=>g.withdrawOnly&&g.name===base_name);
+        gifts.push({title:base_name,name,number,key:ref?.key,estimate:ref?.baseStars,
+          paid:item.last_resale_currency==='XTR'?item.last_resale_amount:undefined});
+      }
+      return reply({gifts,next:page.next_offset||''});
+    }catch{return reply({error:'GIFTS_UNAVAILABLE'},502)}
+  }
   if(action==='admin-rtp'){
     const {game,value}=await readObject(request);
     if(!levels.includes(value)||!(game==='all'||games.includes(game)))return reply({error:'BAD_RATE'},400);

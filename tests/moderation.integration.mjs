@@ -173,6 +173,18 @@ for row in sys.stdin:
   await call('webhook',{update_id:n,callback_query:{data:'tiktok_rates',id:String(n),from:{id:7},message:{chat:{id:7,type:'private'}}}});
   assert.equal(messages.length,shown+1);
   assert.equal(messages.at(-1).callback_query_id,String(n));
+  globalThis.fetch=async(url,opts)=>{
+    if(!url.endsWith('/getUserGifts'))return mock(url,opts);
+    const params=JSON.parse(opts.body);
+    assert.equal(params.user_id,7);
+    assert.equal(params.offset,'abc');
+    return Response.json({ok:true,result:{gifts:[
+      {type:'regular'},{type:'unique',gift:{base_name:'Lunar Snake',name:'LunarSnake-24',number:24},
+      last_resale_currency:'XTR',last_resale_amount:590,sender_user:{id:777}}],next_offset:'next'}});
+  };
+  const owned=await call('my-collectibles',{user_id:42,offset:'abc'});
+  assert.deepEqual(owned,{gifts:[{title:'Lunar Snake',number:24,name:'LunarSnake-24',key:'nft-lunar-snake',estimate:557,paid:590}],next:'next'});
+  globalThis.fetch=mock;
   const {upgrade}=await import('../lib/upgrade.js');
   const {catalog}=await import('../lib/gift-catalog.js');
   assert.equal(catalog.filter(g=>g.withdrawOnly).length,126);
