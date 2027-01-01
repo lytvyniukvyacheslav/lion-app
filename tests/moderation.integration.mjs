@@ -478,6 +478,35 @@ for row in sys.stdin:
   const plinkoHistory=JSON.parse(await cmd('HGET',u,'betHistory'));
   assert.equal(plinkoHistory.filter(r=>r.id===ballBatch.id).length,1);
   assert.equal(plinkoHistory[0].game,'plinko');
+
+  await cmd('FLUSHDB');
+  const nftItems=Array.from({length:5},(_,i)=>({key:'nft-instant-ramen',id:String(i+1).padStart(16,'0'),source:'nft-case',withdrawOnly:true}));
+  const refs=nftItems.map(({id,key})=>({id,key}));
+  await cmd('HSET',u,'balance','0','inventory',JSON.stringify(nftItems));
+  const nftPlay={id:'b'.repeat(32),stakeGift:refs.slice(0,2),bet:1248,count:10};
+  await call('plinko',{...nftPlay,bet:1249},400);
+  await call('plinko',{...nftPlay,stakeGift:[refs[0],refs[0]]},400);
+  await call('plinko',{...nftPlay,stakeGift:refs,bet:3120},400);
+  await cmd('HSET',u,'withdrawals',JSON.stringify([{gift:nftItems[0],status:'pending'}]));
+  assert.equal((await call('plinko',nftPlay,400)).error,'NFT_UNAVAILABLE');
+  await cmd('HSET',u,'withdrawals','[]');
+  const pl=await call('plinko',nftPlay);
+  assert.equal(pl.balance,pl.row.payout);
+  assert.equal(pl.row.bet,1248);
+  assert.deepEqual(await call('plinko',nftPlay),pl);
+  assert.equal((await call('mines-start',{bet:624,stakeGift:[refs[0]]},409)).error,'NFT_UNAVAILABLE');
+  const mineNft=await call('mines-start',{bet:624,stakeGift:[refs[2]]});
+  assert.equal(mineNft.balance,pl.balance);
+  assert.equal(mineNft.mines.bet,624);
+  await call('mines-start',{bet:624,stakeGift:[refs[3]]},409);
+  await cmd('HSET','lion:arena:v1:reserve','balance','100');
+  const arenaNft=await (await api.fetch(new Request('https://example.invalid/api/index?action=arena-status',{headers:{authorization}}))).json();
+  const entry={roundId:arenaNft.arena.id,rules:2,stakeGift:refs.slice(3),bet:1248};
+  const seated=await call('arena-join',entry);
+  assert.equal(seated.balance,pl.balance);
+  assert.equal(seated.arena.players[1].bet,1248);
+  assert.deepEqual(JSON.parse(await cmd('HGET',u,'inventory')),[]);
+  await call('arena-join',entry,409);
 });
 
 test('Plinko expected return over every path and rounding threshold',async()=>{

@@ -1,3 +1,4 @@
+import {nftStake,takeStake} from '../lib/nft-stake.js';
 import {playPlinko} from '../lib/plinko.js';
 import {catalog} from '../lib/gift-catalog.js';
 import {marketKey,refreshMarket,readMarket} from '../lib/market.js';
@@ -435,6 +436,7 @@ function safeMines(round) {
   const out = {
     id: String(round.id || ''),
     bet: Number(round.bet || 0),
+    stakeName:round.stakeName,
     mineCount: Number(round.mineCount || 1),
     opened,
     status: String(round.status || 'running'),
@@ -451,7 +453,9 @@ function safeMines(round) {
   return out;
 }
 
-async function minesStart(userId, bet, mineCount) {
+async function minesStart(userId, bet, mineCount, refs) {
+  const nft=nftStake(refs,bet);
+  if(nft.error)return nft;
   bet = Number(bet);
   mineCount = Number(mineCount);
   if (!Number.isSafeInteger(bet) || bet < 1) return { error: 'BAD_BET' };
@@ -460,6 +464,7 @@ async function minesStart(userId, bet, mineCount) {
     id: randomBytes(8).toString('hex'),
     bet,
     mineCount,
+    stakeName:nft.name,
     minePositions: generateMinePositions(mineCount),
     opened: [],
     status: 'running',
@@ -473,13 +478,19 @@ async function minesStart(userId, bet, mineCount) {
       local old = cjson.decode(oldRaw)
       if old.status == 'running' then return cjson.encode({code='ACTIVE'}) end
     end
-    if bal < tonumber(ARGV[1]) then return cjson.encode({code='NO_BALANCE', balance=bal}) end
-    change(KEYS[1], -tonumber(ARGV[1]), 'mines')
+    ${takeStake}
+    if ARGV[3]~='' then
+      if not takeStake(KEYS[1],ARGV[3]) then return cjson.encode({code='NFT_UNAVAILABLE'}) end
+    else
+      if bal<tonumber(ARGV[1]) then return cjson.encode({code='NO_BALANCE', balance=bal}) end
+      bal=change(KEYS[1],-tonumber(ARGV[1]),'mines')
+    end
     redis.call('HSET', KEYS[1], 'mines', ARGV[2])
-    return cjson.encode({code='OK', balance=bal-tonumber(ARGV[1])})
+    return cjson.encode({code='OK', balance=bal})
   `;
-  const raw = await redis(['EVAL', script, 1, userKey(userId), bet, JSON.stringify(round)]);
+  const raw = await redis(['EVAL', script, 1, userKey(userId), bet, JSON.stringify(round),nft.encoded]);
   const result = JSON.parse(raw);
+  if(result.code==='NFT_UNAVAILABLE')return {error:result.code};
   if (result.code === 'ACTIVE') return { error: 'MINES_ACTIVE' };
   if (result.code === 'NO_BALANCE') return { error: 'INSUFFICIENT_BALANCE', balance: Number(result.balance || 0) };
   return { balance: Number(result.balance || 0), mines: safeMines(round) };
@@ -512,7 +523,7 @@ async function minesOpen(userId, roundId, cell) {
       local histRaw = redis.call('HGET', KEYS[1], 'betHistory') or '[]'
       local hist = cjson.decode(histRaw)
       table.insert(hist, 1, {
-        game='mines', outcome='loss', bet=tonumber(r.bet), mineCount=tonumber(r.mineCount),
+        game='mines', stakeName=r.stakeName, outcome='loss', bet=tonumber(r.bet), mineCount=tonumber(r.mineCount),
         opened=#(r.opened or {}), multiplier=0, payout=0, profit=-tonumber(r.bet),
         startedAt=tonumber(r.startedAt), finishedAt=tonumber(ARGV[3])
       })
@@ -557,7 +568,7 @@ async function minesCashout(userId, roundId) {
     local histRaw = redis.call('HGET', KEYS[1], 'betHistory') or '[]'
     local hist = cjson.decode(histRaw)
     table.insert(hist, 1, {
-      game='mines', outcome='win', bet=tonumber(r.bet), mineCount=tonumber(r.mineCount),
+      game='mines', stakeName=r.stakeName, outcome='win', bet=tonumber(r.bet), mineCount=tonumber(r.mineCount),
       opened=opened, multiplier=mult, payout=payout, profit=payout-tonumber(r.bet),
       startedAt=tonumber(r.startedAt), finishedAt=tonumber(ARGV[2])
     })
@@ -668,7 +679,7 @@ async function getState(userId) {
  <div id="cowTip" role="status"></div>
  <button id="cowTap" class="primary"></button>
  <button id="cowTake">Забрать очки</button>
- <p>Нажимай «Шаг», когда следующая полоса свободна. Машина сбивает коровку — очки раунда сгорают. Можно забрать их после любого перехода. Без ставок и выплат в ⭐.</p>
+ <p>Нажимай «Шаг», когда следующая полоса свободна. Машина сбивает коровку — очки раунда сгорают. Можно забрать их после любого перехода. Тестовый NFT списывается на первом шаге. При выходе или столкновении сгорает. Выплата только в тестовых ⭐.</p>
 </div>`
     } : undefined,
     tasks: {
@@ -1855,7 +1866,7 @@ async function handleAction(request, action) {
   if (action === 'mines-start') {
     if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
     const body = await readObject(request);
-    const result = await minesStart(userId, Number(body.bet), 1);
+    const result = await minesStart(userId, Number(body.bet), 1,body.stakeGift);
     if (result.error === 'BAD_BET' || result.error === 'BAD_MINES') return reply({ error: result.error }, 400);
     if (result.error === 'INSUFFICIENT_BALANCE') return reply({ error: result.error, balance: result.balance }, 402);
     if (result.error) return reply({ error: result.error }, 409);

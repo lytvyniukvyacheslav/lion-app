@@ -1,5 +1,6 @@
 (()=>{
  const root=$('plinkoRoom'),mult=[12,2,1,.5,.16,.5,1,2,12];
+ let picker;
  let balls=1,stake=10,locked=false,revision=0,message='';
  const fmt=n=>n.toLocaleString('ru-RU');
   const delay=ms=>new Promise(done=>setTimeout(done,matchMedia('(prefers-reduced-motion: reduce)').matches?0:ms));
@@ -16,6 +17,7 @@
    return `<div class="stage"><svg class="board" viewBox="0 0 360 278" aria-label="Плинко, восемь рядов"><defs><radialGradient id="spark" cx=".3" cy=".3" r=".7"><stop stop-color="#fff"/><stop offset="1" stop-color="#ff9550"/></radialGradient></defs>${pins}<circle id="labBall" cx="180" cy="9" r="9" fill="url(#spark)"/></svg>
    <div class="slots">${mult.map(m=>`<b>${m}×</b>`).join('')}</div></div>
    <p>Каждый шар падает независимо. Средняя выплата — 70% на длинной дистанции. Дробная часть выплаты за шар — шанс получить ещё 1 ⭐.</p>
+   <div id="ballStake"></div><div id="ballSplit"></div>
    <div class="field"><label for="ballCount">Шариков</label><select id="ballCount">${Array.from({length:10},(_,i)=>'<option '+(balls===i+1?'selected':'')+'>'+(i+1)+'</option>').join('')}</select></div>
    ${wager(launchLabel(stake),'За шар ⭐')}`
  }
@@ -39,10 +41,20 @@
    animate(ball,frames,1800)
  }
 
+ function choose(){
+   const nft=picker.active;
+   const total=picker.total();
+   $('plinkoStake').parentElement.style.display=nft?'none':'';
+   const each=Math.floor(total/balls),extra=total%balls;
+   $('ballSplit').textContent=nft&&total?'На шар '+each+' ⭐'+(extra?' · первые '+extra+' по '+(each+1)+' ⭐':''):'';
+   const go=root.querySelector('.go');
+   go.disabled=locked||(nft&&!total);
+   go.textContent=nft?(total?'Бросить за NFT · '+fmt(total)+' ⭐':'Выбери NFT'):launchLabel(Number($('plinkoStake').value))
+ }
  function render(){
    root.innerHTML='<div class="track"><b>Баланс</b><strong>'+fmt(balance)+' ⭐</strong></div>'+plinkoView()+'<div class="notice" role="status"></div>';
    result(message);
-   root.querySelector('.go').disabled=locked;
+   picker=nftPicker($('ballStake'),choose);choose();
  }
  function result(text){root.querySelector('.notice').textContent=text}
  function showPayout(payout,cost){
@@ -67,25 +79,28 @@
  window.closePlinko=()=>{revision++;root.replaceChildren()};
  root.oninput=()=>{
    balls=Number($('ballCount').value);
-   root.querySelector('.go').textContent=launchLabel(Number($('plinkoStake').value))
+   choose()
  };
  root.onclick=async e=>{
    if(!e.target.closest('.go')||locked)return;
    root.querySelector('.plinkoPayout')?.remove();
    stake=Number($('plinkoStake').value);
    balls=Number($('ballCount').value);
-   const cost=stake*balls;
-   if(!Number.isSafeInteger(stake)||stake<1||!Number.isSafeInteger(cost*1200))return result('Проверь ставку.');
-   if(cost>balance)return result('Недостаточно звёзд для запуска.');
+   const gift=picker.payload();
+   if(!gift)return result('Выбери доступный NFT');
+   const cost=gift.bet??stake*balls;
+   if(!gift.stakeGift&&(!Number.isSafeInteger(stake)||stake<1||!Number.isSafeInteger(cost*1200)))return result('Проверь ставку.');
+   if(!gift.stakeGift&&cost>balance)return result('Недостаточно звёзд для запуска.');
    locked=true;
    const rev=revision,id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
    root.querySelectorAll('button,input,select').forEach(x=>x.disabled=true);
    result('Запуск…');
    try{
-     const data=await api('plinko','POST',{stake,count:balls,id});
+     const data=await api('plinko','POST',{stake,count:balls,id,...gift});
      const {drops,row}=data;
      if(rev!==revision){await refreshState();return}
      const payout=row.payout;
+     acceptNFT(gift);
      balance=data.balance;betHistory=[row,...betHistory.filter(r=>r.id!==id)].slice(0,50);
      update();
      message=drops.map(d=>'×'+mult[d.slot]).join(' · ')+' — выплата '+fmt(payout)+' ⭐';
@@ -114,13 +129,17 @@
      root.querySelector('.track strong').textContent=fmt(balance)+' ⭐';
      lionSound.fx(payout>=cost?'prize':'miss')
    }catch(err){
-     message=err.message==='INSUFFICIENT_BALANCE'?'Недостаточно звёзд.':'Проверь историю в профиле перед повтором.';
+     message=nftError(err)?nftWarning:err.message==='INSUFFICIENT_BALANCE'?'Недостаточно звёзд.':'Проверь историю в профиле перед повтором.';
      await refreshState();
      if(rev===revision)render()
    }finally{
      locked=false;
      root.querySelectorAll('button,input,select').forEach(x=>x.disabled=false);
-     if(root.querySelector('.track strong'))root.querySelector('.track strong').textContent=fmt(balance)+' ⭐'
+     if(root.querySelector('.track strong')){
+       root.querySelector('.track strong').textContent=fmt(balance)+' ⭐';
+       if(gift.stakeGift)picker.reset();
+       else choose()
+     }
    }
  }
 })();

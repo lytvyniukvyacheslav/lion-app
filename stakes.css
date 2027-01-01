@@ -1,0 +1,8 @@
+.giftStake{margin:10px 0;color:#ccd5ee;font:13px/1.45 system-ui}
+.giftStake .stakeTabs,.giftStake .stakeOptions{display:flex;gap:6px;margin-bottom:6px}
+.giftStake .stakeOptions{overflow-x:auto;max-width:100%;overscroll-behavior:contain}
+#games .giftStake button{padding:9px 5px;border-radius:13px;font:700 13px system-ui;color:#e4e8ff;border:1px solid #ffffff21;background:#ffffff0b;flex:1;min-width:0;cursor:pointer}
+#games .giftStake .stakeOptions button{flex:0 0 106px;overflow-wrap:anywhere}
+#games .giftStake button[aria-pressed=true]{border-color:#82ede0;background:#204552;color:#b5fff1}
+#games .giftStake button:disabled{opacity:.5}
+#games .giftStake img{display:block;width:50px;height:50px;margin:0 auto 4px}

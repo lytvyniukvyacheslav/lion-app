@@ -67,13 +67,35 @@ window.lionArcade=(()=>{
      <p>У всех одинаковые кейсы. Ты играешь против ботов. Все NFT получает участник с самым дорогим призом. При равенстве — жеребьёвка среди лидеров.</p>
      <button class="go" data-play="start">Начать битву · ${fmt(box.cost)} ⭐</button>`
  }
+ function testSelect(id,label,min=0){
+   const goods=Object.entries(state.items).filter(([slug,n])=>n>0&&catalog.has(slug)&&catalog.get(slug).stars>=min);
+   return '<select id="'+id+'" aria-label="Тестовая ставка" style="width:100%;padding:12px;border-radius:12px;background:#1a2b49;color:white"><option value="">'+label+'</option>'+goods.map(([slug,n])=>{
+     const g=catalog.get(slug);
+     return '<option value="'+slug+'">'+g.name+' · '+fmt(g.stars)+' ⭐ ('+n+')</option>'
+   }).join('')+'</select>'
+ }
+ function takeTest(slug,cost=0){
+   const g=catalog.get(slug);
+   if(!g||!state.items[slug])throw Error('Выбери доступный тестовый NFT');
+   if(g.stars<cost)throw Error('Для ключа нужен NFT дороже или равный стоимости ключа');
+   state.items[slug]--;
+   if(cost)state.funds+=g.stars-cost;
+   save();
+   return g.stars
+ }
+ function cowOptions(){
+   if(!$('cowTap'))return;
+   $('cowGift')?.remove();
+   $('cowTap').insertAdjacentHTML('beforebegin',testSelect('cowGift','Без ставки · или тестовый NFT'));
+ }
+ function cashCow(amount){state.funds+=amount;save()}
  function dragonView(){
    const d=state.dragon,step=d?.step||0;
    return `<div class="stage"><span class="big" id="wyrm">🐲</span><strong class="caption">Этаж ${step+1} из 8 · ×${levels[step]}</strong>
    <div class="choices" style="--n:4">${[0,1,2,3].map(i=>`<button class="tile" aria-label="Сундук ${i+1}" data-play="chest" data-value="${i}" ${d?'':'disabled'}>🧰</button>`).join('')}</div>
    <div class="choices" style="--n:4">${levels.map((x,i)=>`<div class="card ${i<step?'win':''}">×${x}</div>`).join('')}</div></div>
    <p>На каждом этаже один из четырёх сундуков будит дракона и обнуляет выигрыш. После безопасного сундука можно забрать звёзды. На восьмом этаже выплата автоматическая.</p>
-   ${d?`<strong>Ставка ${fmt(d.bet)} ⭐</strong><button class="go" data-play="take" ${step?'':'disabled'}>${step?'Забрать '+fmt(Math.floor(d.bet*levels[step-1]))+' ⭐':'Выбери сундук'}</button>`:wager('Войти в пещеру')}`
+   ${d?`<strong>Ставка ${fmt(d.bet)} ⭐</strong><button class="go" data-play="take" ${step?'':'disabled'}>${step?'Забрать '+fmt(Math.floor(d.bet*levels[step-1]))+' ⭐':'Выбери сундук'}</button>`:testSelect('dragonGift','Тестовые ⭐ или NFT')+wager('Войти в пещеру')}`
  }
  function nextGift(g){return ordered.find(n=>n.stars>=g.stars*1.5)||ordered.find(n=>n.stars>g.stars)}
  function mergeView(){
@@ -90,8 +112,9 @@ window.lionArcade=(()=>{
    const prize=targets[vaultIndex],cost=Math.ceil(prize.stars/3.5);
    return `<div class="stage"><div id="lock">${art(prize.slug)}</div><strong class="caption">${prize.name} · ${fmt(prize.stars)} ⭐</strong>
    <select id="safeChoice" aria-label="Приз сейфа">${targets.map((g,i)=>`<option value="${i}" ${i===vaultIndex?'selected':''}>${g.name} · ${fmt(Math.ceil(g.stars/3.5))} ⭐ за ключ</option>`).join('')}</select>
+   ${testSelect('vaultGift','Тестовые ⭐ или NFT от '+fmt(cost)+' ⭐',cost)}
    <div class="choices" style="--n:5">${Array.from({length:5},(_,i)=>`<button class="tile" data-play="key" data-value="${i}">🔑<small class="hint">${i+1}</small></button>`).join('')}</div></div>
-   <p>Нажатие на ключ стоит ${fmt(cost)} тестовых ⭐. Один из пяти ключей открывает сейф с NFT. После каждой попытки замок меняется.</p>`
+   <p>Нажатие на ключ стоит ${fmt(cost)} тестовых ⭐. При ставке NFT сдача вернётся тестовыми звёздами. Один из пяти ключей открывает сейф с NFT. После каждой попытки замок меняется.</p>`
  }
  const views={battle:battleView,dragon:dragonView,merge:mergeView,vault:vaultView};
  function render(){
@@ -112,14 +135,14 @@ window.lionArcade=(()=>{
    const rev=revision;
    let message='',won=false,wait=600;
    if(action==='reset'){
-     if(confirm('Сбросить все пять тестовых игр, включая незавершённый раунд?')){
+     if(confirm('Сбросить тестовые игры, включая незавершённый раунд?')){
        state=fresh();chosen='instant-ramen';stake=100;save();render()
      }
      return
    }
    if(action==='size'){players=Number(value);render();return}
    if(action==='pick'){chosen=value;render();return}
-   if($('labBet'))stake=Number($('labBet').value);
+   if($('labBet')&&!$('labBet').disabled)stake=Number($('labBet').value);
    if(mode==='battle'){
      pay(box.cost);
      const drops=Array.from({length:players},spin),max=Math.max(...drops.map(g=>g.stars));
@@ -139,7 +162,9 @@ window.lionArcade=(()=>{
    }else if(mode==='dragon'){
      const d=state.dragon;
      if(!d&&action==='start'){
-       pay(stake);state.dragon={bet:stake,step:0};save('Выбери первый сундук.');return
+       const slug=$('dragonGift').value;
+       if(!slug)pay(stake);
+       state.dragon={bet:slug?takeTest(slug):stake,step:0};save('Выбери первый сундук.');return
      }
      if(!d)return;
      if(action==='take'&&d.step){
@@ -164,7 +189,8 @@ window.lionArcade=(()=>{
      message='Получен '+target.name+' · '+fmt(target.stars)+' ⭐';
      Array.from($('fusion').children).forEach((tile,i)=>animate(tile,i===2?[{opacity:0},{opacity:1}]:[{transform:'translateX(0)'},{transform:'translateX('+((2-i)*100)+'%)',opacity:0}],600))
    }else if(mode==='vault'){
-     const g=targets[vaultIndex];pay(Math.ceil(g.stars/3.5));
+     const g=targets[vaultIndex],cost=Math.ceil(g.stars/3.5),slug=$('vaultGift').value;
+     if(slug)takeTest(slug,cost);else pay(cost);
      const key=random(5);won=key===Number(value);
      if(won)grant(g.slug);
      message=won?'Сейф открыт! Получен '+g.name:'Не подошёл. Верный ключ был №'+(key+1)+'.';
@@ -175,6 +201,10 @@ window.lionArcade=(()=>{
  }
  root.onchange=e=>{
    if(locked)return;
+   if(e.target.id==='dragonGift'){
+     $('labBet').disabled=!!e.target.value;
+     $('labBet').value=e.target.value?catalog.get(e.target.value).stars:stake;
+   }
    if(e.target.id==='labBox'){box=cases.find(c=>c.id===e.target.value);render()}
    if(e.target.id==='safeChoice'){vaultIndex=Number(e.target.value);render()}
  };
@@ -187,6 +217,6 @@ window.lionArcade=(()=>{
    catch(err){state.log[mode]=err.message}
    finally{if(rev===revision){locked=false;root.inert=false;render()}}
  };
- return {mount,close}
+ return {mount,close,cowOptions,takeTest,cashCow}
 })();
 if(window.arcadeOwner)window.lionArcade.mount();
