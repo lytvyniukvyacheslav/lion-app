@@ -143,7 +143,9 @@ for row in sys.stdin:
   await update({message:{from:{id:7},chat:{id:-1,type:'group'},text:'/start'}});
   assert.equal(messages.length,before);
   await message(7,'/start');
-  assert.equal(messages.length,before+1);
+  assert.equal(messages.length,before+2);
+  assert.equal(messages[before].chat_id,42);
+  assert.match(messages[before].text,/Новый игрок.*ID 7.*start/s);
   const greeting=messages.at(-1);
   assert.equal(greeting.chat_id,7);
   assert.equal(greeting.animation,'https://example.invalid/lion-welcome.mp4');
@@ -151,7 +153,7 @@ for row in sys.stdin:
   assert.equal(rows[0][0].web_app.url,'https://example.invalid/');
   assert.deepEqual(rows[1].map(x=>x.url),['https://t.me/Liongiftchat','https://t.me/Liongiftsnews']);
   await call('webhook',{update_id:n,message:{from:{id:7},chat:{id:7,type:'private'},text:'/start'}});
-  assert.equal(messages.length,before+1);
+  assert.equal(messages.length,before+2);
   const mock=globalThis.fetch;
   globalThis.fetch=(url,opts)=>url.endsWith('/sendAnimation')?Response.json({ok:false}):mock(url,opts);
   await message(7,'/start@Lion_app_bot invite');
@@ -457,8 +459,8 @@ for row in sys.stdin:
   assert.ok(started.start>0);
   assert.equal(started.first,0);
   assert.equal(started.balance,10000000);
-  async function visit(launch){
-    const user=JSON.stringify({id:7,first_name:'Test',username:'lion_test'});
+  async function visit(launch,id=7){
+    const user=JSON.stringify({id,first_name:'Test',username:'lion_test'});
     const hash=createHmac('sha256',key).update('auth_date='+auth_date+'\nuser='+user).digest('hex');
     const headers={authorization:'tma '+new URLSearchParams({user,auth_date,hash})};
     if(launch)headers['X-Lion-Launch']='1';
@@ -466,6 +468,8 @@ for row in sys.stdin:
     assert.equal(response.status,200);
     return Number(await cmd('HGET','lion:visitor:7','last'));
   }
+  const notices=()=>messages.filter(m=>m.chat_id===42&&m.text?.includes('Новый игрок')).length;
+  const prior=notices();
   const first=await visit(true);
   assert.ok(first>0);
   assert.equal(await visit(false),first);
@@ -477,6 +481,12 @@ for row in sys.stdin:
   assert.equal(list.total,1);
   assert.deepEqual(list.rows[0],{...started,name:'Test',username:'lion_test',first,last,balance:300});
 
+  assert.equal(notices(),prior);
+  await Promise.all([visit(true,83),visit(true,83)]);
+  assert.equal(notices(),prior+1);
+  assert.match(messages.at(-1).text,/@lion_test.*ID 83.*мини-приложение/s);
+  await message(83,'/start');
+  assert.equal(notices(),prior+1);
   const ballBatch={id:'a'.repeat(32),stake:30,count:10};
   await call('plinko',{...ballBatch,count:11},400);
   await call('plinko',{...ballBatch,stake:0.5},400);

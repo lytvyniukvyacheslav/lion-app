@@ -1068,11 +1068,12 @@ async function recordVisitor(user,kind) {
   const id=String(user.id);
   if(!/^[1-9][0-9]{0,15}$/.test(id))return;
   const name=[user.first_name,user.last_name].filter(Boolean).join(' ').replace(/[\r\n\u202a-\u202e\u2066-\u2069]/g,' ').slice(0,120);
-  await redis(['EVAL',`
+  const added=await redis(['EVAL',`
     local now=tonumber(ARGV[1])
     local old=tonumber(redis.call('ZSCORE',KEYS[1],ARGV[2]) or '0')
+    local added=0
     if now>=old then
-      redis.call('ZADD',KEYS[1],now,ARGV[2])
+      added=redis.call('ZADD',KEYS[1],now,ARGV[2])
       redis.call('HSET',KEYS[2],'name',ARGV[3],'username',ARGV[4])
     end
     local field=ARGV[5]
@@ -1082,9 +1083,15 @@ async function recordVisitor(user,kind) {
     if field=='last' and now<tonumber(redis.call('HGET',KEYS[2],'first') or '9999999999999') then
       redis.call('HSET',KEYS[2],'first',now)
     end
-    return 1
+    return added
   `,2,'lion:visitors','lion:visitor:'+id,Date.now(),id,name,String(user.username||'').slice(0,64),kind])
     .catch(()=>console.error('Visitor tracking unavailable'));
+  if(Number(added)!==1 || Number(id)===ADMIN_TELEGRAM_ID || user.is_bot)return;
+  const handle=/^[a-zA-Z0-9_]{1,32}$/.test(user.username||'')?'@'+user.username:'Без юзернейма';
+  const text=['🦁 Новый игрок в Lion Gift',name,handle,'ID '+id,
+    kind==='start'?'Отправил /start':'Открыл мини-приложение'].filter(Boolean).join('\n');
+  await telegram('sendMessage',{chat_id:ADMIN_TELEGRAM_ID,text})
+    .catch(()=>console.error('New player notification unavailable'));
 }
 
 async function listVisitors(offset) {
