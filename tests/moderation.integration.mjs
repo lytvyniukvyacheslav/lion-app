@@ -40,9 +40,9 @@ for row in sys.stdin:
   const key=createHmac('sha256','WebAppData').update('test').digest();
   const hash=createHmac('sha256',key).update('auth_date='+auth_date+'\nuser='+user).digest('hex');
   const authorization='tma '+new URLSearchParams({user,auth_date,hash});
-  async function call(action,body={},status=200){
+  async function call(action,body={},status=200,auth=authorization){
     const res=await api.fetch(new Request('https://example.invalid/api/index?action='+action,{
-      method:'POST',headers:{authorization,'x-telegram-bot-api-secret-token':hook},body:JSON.stringify(body)}));
+      method:'POST',headers:{authorization:auth,'x-telegram-bot-api-secret-token':hook},body:JSON.stringify(body)}));
     const result=await res.json();
     assert.equal(res.status,status,action+' '+JSON.stringify(result));
     return result;
@@ -421,4 +421,18 @@ for row in sys.stdin:
   assert.equal(retried.withdrawals[0].status,'pending');
   assert.deepEqual(retried.inventory,[]);
   }
+  await cmd('FLUSHDB');
+  const adminUser=JSON.stringify({id:42});
+  const adminHash=createHmac('sha256',key).update('auth_date='+auth_date+'\nuser='+adminUser).digest('hex');
+  const adminAuth='tma '+new URLSearchParams({user:adminUser,auth_date,hash:adminHash});
+  const code='TEN_MILLION_TEST';
+  for(const reward of [0,1.5,10000001]){
+    assert.equal((await call('admin-create-promo',{code,reward},400,adminAuth)).error,'BAD_PROMO_REWARD');
+  }
+  await call('admin-create-promo',{code,reward:10000000,limit:2},200,adminAuth);
+  const redeemed=await call('activate-promo',{code});
+  assert.equal(redeemed.promoReward,10000000);
+  assert.equal(redeemed.balance,10000000);
+  await call('activate-promo',{code},409);
+  assert.equal(await cmd('HGET',u,'balance'),'10000000');
 });

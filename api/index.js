@@ -1416,12 +1416,12 @@ async function handleAction(request, action) {
     if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
     const body = await readObject(request);
     const code = normalizePromoCode(body.code);
-    const reward = Math.floor(Number(body.reward));
+    const reward = Number(body.reward);
     const limit = Math.floor(Number(body.limit || 0));
     const expiresAt = Math.floor(Number(body.expiresAt || 0));
     const now = Date.now();
     if (!/^[A-Z0-9_-]{3,24}$/.test(code)) return reply({ error: 'BAD_PROMO_CODE' }, 400);
-    if (!Number.isInteger(reward) || reward < 1 || reward > 100000) return reply({ error: 'BAD_PROMO_REWARD' }, 400);
+    if (!Number.isInteger(reward) || reward < 1 || reward > 10000000) return reply({ error: 'BAD_PROMO_REWARD' }, 400);
     if (!Number.isInteger(limit) || limit < 0 || limit > 1000000) return reply({ error: 'BAD_PROMO_LIMIT' }, 400);
     if (expiresAt && (!Number.isFinite(expiresAt) || expiresAt <= now)) return reply({ error: 'BAD_PROMO_EXPIRY' }, 400);
     const existing = await redis(['EXISTS', promoKey(code)]);
