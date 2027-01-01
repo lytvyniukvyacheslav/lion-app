@@ -983,7 +983,7 @@ function applyState(s){
  if(s.isAdmin===true&&s.arcadeBeta&&!window.arcadeOwner){
    window.arcadeOwner=s.arcadeBeta;
    const css=document.createElement('link');css.rel='stylesheet';css.href='/arcade.css?v=1';document.head.append(css);
-   const script=document.createElement('script');script.src='/arcade.js?v=1';script.onerror=()=>{window.arcadeOwner=null};document.body.append(script)
+   const script=document.createElement('script');script.src='/arcade.js?v=2';script.onerror=()=>{window.arcadeOwner=null};document.body.append(script)
  }
  if(s.isAdmin===true&&s.cowBeta&&!cowGame){
    $('cowSlot').insertAdjacentHTML('beforebegin',s.cowBeta.room);
