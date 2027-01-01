@@ -481,6 +481,7 @@ body.game-focus .top{display:none}
 #flightGift{display:flex;align-items:center;gap:10px;background:#132744;border:1px solid #547baf66;border-radius:16px;padding:9px 12px;margin:8px 0;font-size:13px;text-align:left}
 #flightGift img,.mineSeat img{width:40px!important;height:40px!important;object-fit:contain;vertical-align:middle}
 #flightGift small{display:block;color:#c2d9fa;margin-top:3px;font-size:12px}
+#rocketBox .rocketActions [hidden]{display:none!important}
 #rocketCashout{touch-action:none;-webkit-touch-callout:none;user-select:none;position:relative;overflow:hidden}
 #rocketCashout.holding:after{content:"";position:absolute;bottom:0;left:0;background:#fff;height:5px;width:100%;transform-origin:left;animation:fillHold .45s linear}
 @keyframes fillHold{from{transform:scaleX(0)}to{transform:scaleX(1)}}
@@ -727,9 +728,9 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
     <div class="betRow"><input class="betInput" id="rocketBet" type="number" inputmode="numeric" min="1" max="10000" value="10"><button class="maxBtn" id="rocketMax">MAX</button></div>
     <div id="flightGift" hidden></div><button id="sellRocket" hidden></button>
     <div class="flightAuto"><label><input id="flightAuto" type="checkbox">Автовывод</label><div><input id="autoLevel" aria-label="Коэффициент автовывода" type="text" inputmode="decimal" value="2,00" maxlength="5" disabled> ×</div></div>
-    <div class="rocketActions"><button class="startRocket" id="rocketStart">СДЕЛАТЬ СТАВКУ</button><button class="cashout" id="rocketCashout" disabled>ЗАБРАТЬ</button></div>
+    <div class="rocketActions"><button class="startRocket" id="rocketStart">СДЕЛАТЬ СТАВКУ</button><button class="startRocket" id="rocketClaimNFT" hidden disabled>ЗАБРАТЬ NFT</button><button class="cashout" id="rocketCashout" disabled>ЗАБРАТЬ ⭐</button></div>
     <div id="flightError" role="status"></div>
-    <div class="demo" style="margin-top:10px">5 с на ставку. Ник, ставка и коэффициент вывода видны игрокам. Автовывод — в ⭐. Удерживай «Забрать» 0,45 с для NFT и остатка в ⭐.</div>
+    <div class="demo" style="margin-top:10px">5 с на ставку. Ник, ставка и коэффициент вывода видны игрокам. Автовывод — в ⭐. «Забрать NFT» — подарок в инвентарь и остаток в ⭐. «Забрать ⭐» — вся сумма звёздами.</div>
     <section class="flightPanel"><header>Игроки раунда <span id="flightCount">0</span></header><div class="seat labels"><span>Ник</span><span>Ставка</span><span>Забрали</span></div><div id="flightRows"></div></section>
   </div>
 
@@ -1551,7 +1552,7 @@ function flightPreview(){
    box.dataset.summary=summary;
    box.innerHTML=(item?nftMarkup(item):'')+'<div><strong></strong><small></small></div>';
    box.querySelector('strong').textContent=summary;
-   box.querySelector('small').textContent=rocket.gift?'Остаток на балансе':item?'Нажми для ⭐ или удерживай 0,45 с для NFT. До вывода ракета может упасть.':'Пока доступна выплата звёздами';
+   box.querySelector('small').textContent=rocket.gift?'NFT выдан, остаток зачислен в ⭐':item?'Выбери NFT с остатком или всю сумму в ⭐.':'Пока доступна выплата звёздами';
  }
  if(mine&&item&&mine.dataset.nft!==item.name){
    mine.dataset.nft=item.name;mine.querySelector('img')?.remove();
@@ -1580,13 +1581,21 @@ function updateRocketButtons(){
  renderFunding(locked);
  $('rocketStart').disabled=!(ready&&entry)||!!(useGift&&(!currentStakes().length||saleTotal(currentStakes())>10000));
  $('rocketCashout').disabled=!(ready&&collect);
+ $('rocketStart').hidden=!!collect;
+ const claim=$('rocketClaimNFT');
+ claim.hidden=!collect;
+ if(collect){
+   const available=Math.floor(rocket.bet*Math.round(rocket.current*100)/100)>=flightRewards.at(-1).stars;
+   claim.disabled=!ready||!available;
+   claim.textContent=available?'ЗАБРАТЬ NFT':'NFT ОТ '+flightRewards.at(-1).stars+' ⭐'
+ }else claim.disabled=true;
  $('rocketStart').textContent=rocket?.bet&&rocket.status!=='crashed'?'ПРИНЯТА':entry?(useGift?'СТАВКА NFT':'СДЕЛАТЬ СТАВКУ'):'СЛЕД. РАУНД';
- $('rocketCashout').textContent=rocket?.cashoutMultiplier?'ЗАБРАНО':'ЗАБРАТЬ';
+ $('rocketCashout').textContent=rocket?.cashoutMultiplier?(rocket.gift?'NFT ВЫДАН':'ЗАБРАНО ⭐'):'ЗАБРАТЬ ⭐';
  for(const id of ['rocketBet','rocketMax','flightAuto'])$(id).disabled=locked;
  $('autoLevel').disabled=locked||!$('flightAuto').checked;
  updateRocketUI();
 }
-function acceptFlight(data){
+function acceptFlight(data,confirmed=false){
  const prev=rocket;
  rocket=data.rocket;
  lionSound.flight(rocket.status==='running'&&inFlightRoom(),rocket.current);
@@ -1602,12 +1611,20 @@ function acceptFlight(data){
    $('flightAuto').checked=!!rocket.target;
    if(rocket.target)$('autoLevel').value=(rocket.target/100).toFixed(2);
  }
- if(rocket.gift&&lastRocketGift!==rocket.gift.id){lastRocketGift=rocket.gift.id;syncSales()}
+ if(rocket.gift&&lastRocketGift!==rocket.gift.id){
+   lastRocketGift=rocket.gift.id;
+   // Only a fresh cashout receipt proves ownership. Later polls may describe a sold item.
+   if(confirmed&&!inventory.some(g=>g.id===rocket.gift.id)){
+     inventory.push(giftBy(rocket.gift));
+     renderInv();showStats()
+   }
+   syncSales()
+ }
  if(prev?.id!==rocket.id||rocket.bet&&flightError==='Проверяем состояние ставки…')flightError='';
  if(balance!==data.balance){balance=data.balance;update()}
  else{updateRocketButtons();renderRocketRecent()}
  if((rocket.status==='crashed'&&prev?.status!=='crashed'&&rocket.bet)||
-    (rocket.cashoutMultiplier&&!prev?.cashoutMultiplier)){
+    (rocket.cashoutMultiplier&&(prev?.id!==rocket.id||!prev?.cashoutMultiplier))){
     if(rocket.gift)void refreshState();else api('state').then(s=>{betHistory=s.betHistory||[];renderBetHistory()}).catch(()=>{});
  }
 }
@@ -1652,9 +1669,9 @@ async function flightAction(kind,nft=false){
  clearTimeout(rocketTimer);flightSeq++;flightBusy=true;updateRocketButtons();
  try{
    const result=await api('rocket-'+kind,'POST',body);
-   if(result.rocket)acceptFlight(result);
+   if(result.rocket)acceptFlight(result,kind==='cashout');
  }catch(e){
-   if(body.stakeGift)await refreshState();
+   if(body.stakeGift||kind==='cashout'&&nft)await refreshState();
    flightError=({NFT_UNAVAILABLE:'NFT недоступен. Выбери другой подарок.',PRICE_CHANGED:'Цена NFT изменилась. Обнови приложение.',BETTING_CLOSED:'Приём ставок завершён',ROUND_MISMATCH:'Раунд сменился. Ставка не перенесена',ALREADY_BET:'Ставка уже принята',
      INSUFFICIENT_BALANCE:'Недостаточно звёзд',ALREADY_COLLECTED:'Уже забрано',ROCKET_CRASHED:'Раунд завершён',BLOCKED:'Действия временно заблокированы'})[e.message]||'Проверяем состояние ставки…';
  }finally{
@@ -1669,6 +1686,10 @@ $('openRocket').onclick=()=>{
 $('rocketMax').onclick=()=>{$('rocketBet').value=Math.min(10000,Math.max(1,balance));updateRocketUI()};
 $('rocketBet').addEventListener('input',updateRocketUI);
 $('rocketStart').onclick=()=>flightAction('start');
+$('rocketClaimNFT').onclick=()=>{
+ if($('rocketClaimNFT').disabled||!inFlightRoom())return;
+ cancelHold();flightAction('cashout',true)
+};
 const collectButton=$('rocketCashout');
 let hold=null;
 function cancelHold(){
