@@ -1461,6 +1461,42 @@ async function handleAction(request, action) {
     return reply({ ...state, taskAlready: Boolean(result.already), task: taskId, reward: TASK_REWARD });
   }
 
+  if (action === 'triple-case') {
+    const {kind,caseId,total,attempt}=await readObject(request);
+    if(typeof attempt!=='string'||!/^([a-f0-9]{32})$/.test(attempt))return reply({error:'INVALID'},400);
+    const entry=kind==='nft-case'?[...nftCases,...binaryCases].find(c=>c.id===caseId):null;
+    const base=kind==='open-case';
+    if(!entry&&!base&&!['oracle-case','premium-roulette'].includes(kind))return reply({error:'INVALID'},400);
+    const cost=3*(entry?entry.cost:base?CASE_COST:PREMIUM_ROULETTE_COST);
+    if(total!==cost)return reply({error:'CASE_PRICE_CHANGED'},409);
+    const pool=entry?casePool(entry):kind==='oracle-case'?ORACLE_PRIZES:PREMIUM_PRIZES;
+    const prizes=Array.from({length:3},()=>{
+      const prize=base?pickPrize():pickPremiumPrize(pool,kind);
+      if(entry)prize.caseId=entry.id;
+      return prize;
+    });
+    const key=userKey(userId);
+    const result=await redis(['EVAL',ledger+`
+      if redis.call('EXISTS',KEYS[2])==1 then return -3 end
+      local pending=redis.call('HGET',KEYS[1],'pending')
+      if pending and pending~='' then return -2 end
+      if tonumber(redis.call('HGET',KEYS[1],'balance') or '0')<tonumber(ARGV[1]) then return -1 end
+      local inv=cjson.decode(redis.call('HGET',KEYS[1],'inventory') or '[]')
+      for _,gift in ipairs(cjson.decode(ARGV[2])) do
+        if not gift.nothing then table.insert(inv,gift) end
+      end
+      local items=#inv>0 and cjson.encode(inv) or '[]'
+      local bal=change(KEYS[1],-tonumber(ARGV[1]),ARGV[3])
+      redis.call('HSET',KEYS[1],'inventory',items)
+      redis.call('HINCRBY',KEYS[1],'opened',3)
+      redis.call('SET',KEYS[2],'1','EX',86400)
+      return bal
+    `,2,key,key+':triple:'+attempt,cost,JSON.stringify(prizes),base?'box':'premium']);
+    const balance=Number(result);
+    if(balance<0)return reply({error:['','INSUFFICIENT_BALANCE','PENDING_PRIZE','ALREADY_OPENED'][-balance]},balance===-1?402:409);
+    return reply({prizes,balance});
+  }
+
   if (action === 'open-case') {
     const prize = pickPrize();
     const prizeJson = JSON.stringify(prize);
@@ -1609,7 +1645,7 @@ async function handleAction(request, action) {
       end
       local amount=tonumber(found.price)
       if found.withdrawOnly then
-        if (found.source~='upgrade' and found.source~='nft-case') or string.sub(found.key or '',1,4)~='nft-' then return -3 end
+        if (found.source~='upgrade' and found.source~='nft-case' and found.source~='rocket') or string.sub(found.key or '',1,4)~='nft-' then return -3 end
         local market=redis.call('GET',KEYS[2])
         if not market then return -4 end
         local quote=cjson.decode(market).prices[found.key]

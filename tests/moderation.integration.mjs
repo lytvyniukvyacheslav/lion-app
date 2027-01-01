@@ -358,6 +358,24 @@ for row in sys.stdin:
     if(result.prize.nothing)assert.equal(held,null);
     else assert.equal(JSON.parse(held).id,result.prize.id);
   }
+  await cmd('FLUSHDB');
+  const batch={kind:'nft-case',caseId:'glow',total:4497,attempt:'a'.repeat(32)};
+  await cmd('HSET',u,'balance','4496');
+  await call('triple-case',batch,402);
+  await cmd('HSET',u,'balance','5000');
+  await call('triple-case',{...batch,total:1499},409);
+  const three=await call('triple-case',batch);
+  assert.equal(three.balance,503);
+  assert.equal(new Set(three.prizes.map(g=>g.id)).size,3);
+  await call('triple-case',batch,409);
+  assert.deepEqual(JSON.parse(await cmd('HGET',u,'inventory')),three.prizes);
+  assert.equal(await cmd('HGET',u,'opened'),'3');
+  await call('triple-case',{kind:'open-case',total:90,attempt:'b'.repeat(32)});
+  assert.equal(await cmd('HGET',u,'balance'),'413');
+  const flightGift={...three.prizes[0],source:'rocket'};
+  await cmd('HSET',u,'inventory',JSON.stringify([flightGift]));
+  const saleRocket=await call('sell-inventory',{id:flightGift.id,expected:flightGift.price});
+  assert.equal(saleRocket.balance,413+flightGift.price);
   { // Simulate Telegram refusing the admin notification, using only the fake DB.
   await cmd('FLUSHDB');
   await cmd('HSET',u,'inventory',JSON.stringify([caseGift]));
