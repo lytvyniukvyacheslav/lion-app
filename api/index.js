@@ -1,3 +1,4 @@
+import {financeDay,financeReport} from '../lib/finance.js';
 import {recordDirectGift,recheckDirectGift} from '../lib/direct-gifts.js';
 import {staking} from '../lib/staking.js';
 import {adjust,settings,levels,games} from '../lib/rtp.js';
@@ -159,7 +160,8 @@ const moderation = controls(redis, telegram, ADMIN_TELEGRAM_ID);
 
 async function redis(command) {
   if (command[0] === 'EVAL' && command[1].startsWith(ledger)) {
-    command = [...command, Date.now()];
+    const now=Date.now();
+    command = [...command, financeDay(now), now];
   }
   if (!REDIS_URL || !REDIS_TOKEN) throw new Error('REDIS_NOT_CONFIGURED');
   const response = await fetch(REDIS_URL, {
@@ -956,6 +958,7 @@ export async function refundStarsPayment(targetUserId, chargeId, latestOnly=fals
         return cjson.encode({code='ALREADY'})
       end
       local balance = tonumber(change(KEYS[2], -tonumber(ARGV[1]), 'refund'))
+      if tonumber(ARGV[4])>0 then balance=change(KEYS[2],-tonumber(ARGV[4]),'bonusReversal') end
       redis.call('SET', KEYS[1], ARGV[2])
       redis.call('SET', KEYS[3], ARGV[3])
       return cjson.encode({code='OK', balance=balance})
@@ -965,9 +968,9 @@ export async function refundStarsPayment(targetUserId, chargeId, latestOnly=fals
       refundKey(chargeId),
       userKey(targetUserId),
       paymentKey(chargeId),
-      amount+Number(stored.bonus||0),
+      amount,
       JSON.stringify({ userId: targetUserId, chargeId, amount, refundedAt }),
-      JSON.stringify(updatedRecord),
+      JSON.stringify(updatedRecord),Number(stored.bonus||0),
     ]);
     const result = JSON.parse(raw);
     if (result.code !== 'OK') return {error:'ALREADY_REFUNDED'};
@@ -1522,6 +1525,7 @@ async function handleAction(request, action) {
     if(result.error)return reply(result,409);
     return reply({...await getState(userId),stakingResult:result});
   }
+  if(action==='admin-finance')return reply(await financeReport(redis));
   if(action==='admin-relay-check'){
     await ensureWebhook(request);
     const id=await redis(['GET','lion:relay:connection']);

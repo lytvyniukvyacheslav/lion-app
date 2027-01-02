@@ -657,6 +657,19 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 #earnRows img{width:44px;height:44px;object-fit:contain}
 #earnRows p{font-variant-numeric:tabular-nums}
 #earn[open] summary{margin-bottom:12px}
+</style><style>
+#finTabs{display:flex;gap:5px;margin:14px 0 10px}
+#finance button{padding:10px 4px;flex:1;font-size:12px}
+#finance button[aria-pressed=true]{background:#ffda85;color:#181729}
+#finance #finReload{width:100%}
+#finBody{font-variant-numeric:tabular-nums}
+#finBody strong{display:block;font-size:24px;overflow-wrap:anywhere;margin:3px 0 10px}
+#finBody h4{margin:15px 0 7px;color:#ffda85}
+#finBody div{display:flex;justify-content:space-between;gap:6px;font-size:13px;padding:8px 0;border-bottom:1px solid #ffffff15;flex-wrap:wrap}
+#finBody .pos{color:#74e6bc}#finBody .neg{color:#ff9d9d}
+#finBody .chart{height:74px;align-items:end;gap:3px;flex-wrap:nowrap}
+#finBody i{flex:1;display:flex;gap:1px;height:100%;align-items:end}
+#finBody em{flex:1;max-width:22px;border-radius:3px 3px 0 0}
 </style></head>
 <body>
 <div class="app">
@@ -941,7 +954,13 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 
 
 <div class="overlay" id="adminModal"><div class="modal adminModal"><div class="adminHead"><button type="button" id="adminBack">← Назад</button><h2>⚙️ АДМИН</h2></div>
-  <details id="rtpPanel"><summary>Управление RTP</summary>
+  <details id="finance" class="assetsCard">
+  <summary>Доходы и расходы <small>⭐ Stars</small></summary>
+  <div id="finTabs"><button data-days="1">Сегодня</button><button data-days="7">7 дней</button><button data-days="30">30 дней</button></div>
+  <div id="finBody"></div><p role="status" id="finStatus"></p>
+  <button id="finReload">Обновить</button>
+</details>
+<details id="rtpPanel"><summary>Управление RTP</summary>
 <select id="rateGame" aria-label="Выберите игру"></select>
 <div id="rateButtons"></div><p id="rateStatus" aria-live="polite"></p>
 Относительно базы для новых раундов. 0% возвращает обычные условия. Выбор сохраняется до следующей смены. В Минах и Апгрейде при повышении выплаты могут превышать ставки в среднем. В Арене меняется комиссия, в Краше есть предел роста.
@@ -3188,6 +3207,7 @@ exitGameFocus();document.querySelectorAll('.n').forEach(x=>x.classList.remove('a
 if(tg){tg.ready();tg.expand();const u=tg.initDataUnsafe&&tg.initDataUnsafe.user;if(u){$('pname').textContent=[u.first_name,u.last_name].filter(Boolean).join(' ');$('pid').textContent='ID: '+u.id;if(Number(u.id)===OWNER_TELEGRAM_ID){isAdmin=true;document.body.classList.add('ownerView');if($('adminOpen')){$('adminOpen').classList.add('show');$('adminOpen').style.display='block';}}}}
 renderGiftArt($('dailyBearArt'),{emoji:'🧸'});buildRewards();renderRocketAxis();;renderMines();update();setInterval(()=>{updateDailyUI();updateShareTaskUI()},1000);refreshState();
 </script>
+<script src="/finance.js?v=1"></script>
 <script src="/staking.js?v=1"></script>
 <script src="/assets-profile.js?v=1"></script>
 <script src="/plinko.js?v=4"></script>

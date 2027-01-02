@@ -646,6 +646,12 @@ for row in sys.stdin:
   assert.equal((await refundLast(lastPayment,409)).error,'ALREADY_REFUNDED');
   assert.equal((await call('admin-last-topup',{userId:'7'},409,adminAuth)).error,'ALREADY_REFUNDED');
   assert.equal(messages.filter(m=>m.telegram_payment_charge_id==='pay50').length,1);
+  await cmd('DEL','lion:rate:admin:42');
+  await call('admin-finance',{},403);
+  const report=await call('admin-finance',{},200,adminAuth);
+  assert.equal(report.days.length,30);
+  const totals=key=>report.days.reduce((n,d)=>n+d[key],0);
+  assert.deepEqual(['income','refund','payments','refunds','rewards','reversed'].map(totals),[60,50,2,1,5,5]);
   await cmd('FLUSHDB');
   const stakeGift={id:'abcdabcdabcdabcd',key:'nft-instant-ramen',price:624,source:'nft-case',name:'Instant Ramen',withdrawOnly:true};
   await cmd('HSET',u,'balance',500,'inventory',JSON.stringify([stakeGift]));
