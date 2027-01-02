@@ -185,7 +185,10 @@
 .visitorNav{display:flex;gap:5px;margin-top:10px}
 .visitorNav button{flex:1;padding:9px 2px;background:#303756;color:white;border-radius:10px;font-size:13px}
 .visitorNav button:disabled{opacity:.4}
-.adminModal h2{text-align:center;margin-top:0}
+.adminHead{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0 10px;background:#121529;border-bottom:1px solid #ffffff20}
+.adminHead h2{margin:0;font-size:18px}
+#adminBack{border:1px solid #ffffff30;background:#283153;color:white;font-weight:700;font-size:14px;padding:0 14px;min-height:44px;border-radius:14px}
+#adminBack:active{background:#425184}
 .adminGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .adminField{margin-top:10px}.adminField label{display:block;color:#aeb9cf;font-size:11px;margin:0 0 5px 3px}
 .adminField.full{grid-column:1/-1}
@@ -937,7 +940,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 <div id="payMsg" role="status"></div></form><div class="promoBox"><div class="promoTitle">ПРОМОКОД</div><div class="promoRow"><input id="promoInput" class="promoInput" maxlength="24" autocomplete="off" placeholder="Код"><button id="promoApply" class="promoApply">АКТИВИРОВАТЬ</button></div><div id="promoMsg" class="promoMsg"></div></div><button id="closeTopup" class="closeBtn secondary" style="margin-top:14px">Закрыть</button></div></div>
 
 
-<div class="overlay" id="adminModal"><div class="modal adminModal"><h2>⚙️ АДМИН</h2>
+<div class="overlay" id="adminModal"><div class="modal adminModal"><div class="adminHead"><button type="button" id="adminBack">← Назад</button><h2>⚙️ АДМИН</h2></div>
   <details id="rtpPanel"><summary>Управление RTP</summary>
 <select id="rateGame" aria-label="Выберите игру"></select>
 <div id="rateButtons"></div><p id="rateStatus" aria-live="polite"></p>
@@ -1412,6 +1415,7 @@ $('visitorPrev').onclick=()=>showVisitors(Math.max(0,visitorOffset-25));
 $('visitorReload').onclick=()=>showVisitors(0);
 $('visitorNext').onclick=()=>showVisitors(visitorOffset+25);
 $('adminOpen').onclick=async()=>{if(!isAdmin)return;$('adminModal').classList.add('show');await loadAdminPromos()};
+$('adminBack').onclick=()=>$('adminClose').click();
 $('adminClose').onclick=()=>{$('visitorPanel').open=false;$('adminModal').classList.remove('show')};
 $('adminPromoCode').addEventListener('input',e=>{e.target.value=String(e.target.value||'').toUpperCase().replace(/[^A-Z0-9_-]/g,'')});
 $('promoKind').onchange=()=>{
