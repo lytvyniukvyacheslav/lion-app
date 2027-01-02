@@ -1131,6 +1131,9 @@ async function recordVisitor(user,kind) {
       redis.call('HSET',KEYS[2],'name',ARGV[3],'username',ARGV[4])
     end
     local field=ARGV[5]
+    if field=='start' and redis.call('SISMEMBER','lion:news:off',ARGV[2])==0 then
+      redis.call('SADD','lion:news:users',ARGV[2])
+    end
     if now>tonumber(redis.call('HGET',KEYS[2],field) or '0') then
       redis.call('HSET',KEYS[2],field,now)
     end
@@ -1169,12 +1172,13 @@ async function welcome(request, update) {
   if (m?.chat?.type !== 'private' || m.from?.is_bot || m.chat.id !== m.from?.id ||
       !/^\/start(?:@Lion_app_bot)?(?:\s+.*)?$/i.test(m.text?.trim() || '')) return false;
   const origin = productionOrigin(request);
+  const muted=await redis(['SISMEMBER','lion:news:off',m.from.id]);
   const keyboard = { inline_keyboard: [
     [{text:'🦁 Открыть бота', web_app:{url:origin + '/'}}],
     [{text:'💬 Наш чат', url:'https://t.me/' + TASKS.chat.chatId.slice(1)},
      {text:'📢 Наш канал', url:'https://t.me/' + TASKS.channel.chatId.slice(1)}],
     [{text:'🎬 Расценки в TikTok',callback_data:'tiktok_rates'}],
-    [{text:'🔔 Подписаться на новости',callback_data:'news:on'}]
+    [muted?{text:'🔔 Подписаться на новости',callback_data:'news:on'}:{text:'🔕 Отписаться от новостей',callback_data:'news:off'}]
   ]};
   const text = '🦁 Добро пожаловать в Lion!\n\nОткрывай кейсы, играй на арене и выполняй задания. В чате можно пообщаться с игроками, а в канале — следить за новостями.';
   const common = {chat_id:m.chat.id, reply_markup:keyboard};

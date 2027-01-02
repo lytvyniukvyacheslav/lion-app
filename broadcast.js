@@ -33,7 +33,7 @@
    if(state.limited)info.textContent+=' Telegram ограничил отправку. Продолжите позже.';
   }catch(e){
    pause();busy=false;state=null;draw();
-   info.textContent=e.message==='COUNT_CHANGED'?'Список изменился. Обновите и проверьте ещё раз.':'Обновите статус перед продолжением. '+e.message;
+   info.textContent=e.message==='IMPORTING'?'Загружаем историю /start. Нажмите «Обновить» для продолжения.':e.message==='COUNT_CHANGED'?'Список изменился. Обновите и проверьте ещё раз.':'Обновите статус перед продолжением. '+e.message;
   }
  }
  panel.ontoggle=()=>{pause();ready=false;if(panel.open)request('status')};

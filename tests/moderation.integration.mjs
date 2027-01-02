@@ -617,8 +617,12 @@ for row in sys.stdin:
    const id='b'.repeat(32);
    const news=(mode,expected=200)=>call('admin-broadcast',{mode,id,text:'Test news',count:2},expected,adminAuth);
    await call('admin-broadcast',{mode:'start'},403);
-   await message(7,'/subscribe');
-   await click('news:on',8);
+   await cmd('ZADD','lion:visitors',1,7,2,9);
+   await cmd('HSET','lion:visitor:7','start',123);
+   await cmd('HSET','lion:visitor:9','last',456);
+   await message(8,'/start');
+   await message(8,'/start example');
+   assert.equal(messages.at(-1).reply_markup.inline_keyboard.at(-1)[0].callback_data,'news:off');
    assert.equal((await news('status')).count,2);
    assert.equal((await news('start')).left,2);
    await click('news:off',8);
@@ -627,7 +631,12 @@ for row in sys.stdin:
    await news('start',409);
    assert.deepEqual(messages.filter(m=>m.text==='Test news').map(m=>m.chat_id),[7]);
    await message(7,'/unsubscribe');
+   await message(7,'/start');
+   assert.equal(messages.at(-1).reply_markup.inline_keyboard.at(-1)[0].callback_data,'news:on');
+   await cmd('DEL','lion:news:starts:v1');
    assert.equal((await news('status')).count,0);
+   await click('news:on',8);
+   assert.equal((await news('status')).count,1);
    await cmd('FLUSHDB');
   }
   const lookup=()=>call('admin-last-topup',{userId:'7'},200,adminAuth);
