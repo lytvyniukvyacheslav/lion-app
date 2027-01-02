@@ -489,6 +489,8 @@ body.game-focus .top{display:none}
 #rocketNft select{width:100%;min-width:0;background:#20355b;color:white;border:1px solid #486490;border-radius:12px;font:600 14px system-ui;padding:11px 5px}
 #rocketNft img{width:44px!important;height:44px!important;object-fit:contain}
 #rocketNft small{display:block;color:#c3d5f7;margin-top:7px;font-size:12px}
+#transferNft{display:block;margin:12px 0 6px;border:1px solid #b599ff70;border-radius:15px;padding:13px 6px;background:linear-gradient(110deg,#5832a6,#414eab);color:white;text-decoration:none;text-align:center;font:700 15px system-ui}
+#transferHint{font-size:13px;line-height:1.45;color:#ffda95;margin:0 4px 6px;text-align:center}
 #sellAll,#sellRocket{width:100%;background:linear-gradient(110deg,#166453,#13656e);color:white;padding:13px 6px;border:1px solid #47e5c859;border-radius:15px;font:700 14px system-ui;margin:8px 0}
 #sellAll:disabled,#sellRocket:disabled{opacity:.55}
 #sellRocket[hidden],#rocketNft select[hidden]{display:none!important}
@@ -863,6 +865,8 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
       <div id="earnRows"></div>
     </details>
 
+    <a id="transferNft" href="https://t.me/Lion_app_bot?profile" target="_blank" rel="noopener noreferrer" aria-describedby="transferHint">🎁 Передать NFT</a>
+    <p id="transferHint">Откроется профиль @Lion_app_bot. Не отправляйте NFT для пополнения — зачисление пока отключено.</p>
     <button id="sellAll" disabled>Продать всё</button><div id="inventory"></div><details class="upCard" id="uMarket"><summary>💎 Каталог NFT · 126 коллекций</summary>
 <p><small>Фиксированные цены Lion Gift в ⭐. <span id="marketStamp">Загружаем прайс…</span> Рыночные цены могут отличаться.</small></p>
 <input type="search" id="uFind" aria-label="Поиск NFT" placeholder="Поиск, например Lol Pop">
@@ -1044,6 +1048,10 @@ function resale(g){
  return p?.at&&(p.fixed||Date.now()-p.at<=86400000)?p.stars:0
 }
 let sellingAll=false,lastRocketGift='';
+$('transferNft').onclick=e=>{
+ if(!tg?.openTelegramLink)return;
+ try{tg.openTelegramLink(e.currentTarget.href);e.preventDefault()}catch{}
+};
 function saleList(){
  const blocked=new Set(withdrawals.filter(w=>w.status!=='rejected').map(w=>w.gift?.id));
  return inventory.filter(g=>g.id&&!blocked.has(g.id)&&resale(g)>0)
