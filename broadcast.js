@@ -10,7 +10,7 @@
   reload.disabled=busy||running;
   text.hidden=pending;text.disabled=busy;
   preview.hidden=!ready&&!pending;
-  preview.textContent=pending?state.text:ready?text.value.trim():'';
+  preview.textContent=preview.hidden?'':(pending?state.text:text.value.trim())+'\n\nОтписаться — /unsubscribe';
   go.textContent=pending?(running?'Отправляем…':'Продолжить'):ready?'Отправить · '+state.count:'Предпросмотр';
   if(ready)info.textContent='Проверьте текст. Отменить доставку уже отправленных сообщений нельзя.';
   else if(state?.id){

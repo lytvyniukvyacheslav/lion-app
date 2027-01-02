@@ -1222,7 +1222,7 @@ async function welcome(request, update) {
     [{text:'💬 Наш чат', url:'https://t.me/' + TASKS.chat.chatId.slice(1)},
      {text:'📢 Наш канал', url:'https://t.me/' + TASKS.channel.chatId.slice(1)}],
     [{text:'🎬 Расценки в TikTok',callback_data:'tiktok_rates'}],
-    [muted?{text:'🔔 Подписаться на новости',callback_data:'news:on'}:{text:'🔕 Отписаться от новостей',callback_data:'news:off'}]
+    ...(muted?[[{text:'🔔 Подписаться на новости',callback_data:'news:on'}]]:[])
   ]};
   const text = '🦁 Добро пожаловать в Lion!\n\nОткрывай кейсы, играй на арене и выполняй задания. В чате можно пообщаться с игроками, а в канале — следить за новостями.';
   const common = {chat_id:m.chat.id, reply_markup:keyboard};

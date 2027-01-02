@@ -622,14 +622,14 @@ for row in sys.stdin:
    await cmd('HSET','lion:visitor:9','last',456);
    await message(8,'/start');
    await message(8,'/start example');
-   assert.equal(messages.at(-1).reply_markup.inline_keyboard.at(-1)[0].callback_data,'news:off');
+   assert.ok(!messages.at(-1).reply_markup.inline_keyboard.flat().some(b=>b.callback_data==='news:off'));
    assert.equal((await news('status')).count,2);
    assert.equal((await news('start')).left,2);
    await click('news:off',8);
    assert.equal((await news('batch')).sent,'1');
    await news('batch');
    await news('start',409);
-   assert.deepEqual(messages.filter(m=>m.text==='Test news').map(m=>m.chat_id),[7]);
+   assert.deepEqual(messages.filter(m=>m.text==='Test news\n\nОтписаться — /unsubscribe'&&!m.reply_markup).map(m=>m.chat_id),[7]);
    await message(7,'/unsubscribe');
    await message(7,'/start');
    assert.equal(messages.at(-1).reply_markup.inline_keyboard.at(-1)[0].callback_data,'news:on');
