@@ -670,7 +670,20 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 #finBody .chart{height:74px;align-items:end;gap:3px;flex-wrap:nowrap}
 #finBody i{flex:1;display:flex;gap:1px;height:100%;align-items:end}
 #finBody em{flex:1;max-width:22px;border-radius:3px 3px 0 0}
-</style></head>
+</style><style>
+.mobile-fullscreen{
+ --fs-top:calc(max(env(safe-area-inset-top,0px),var(--system-top)) + var(--controls-top) + 8px);
+ --fs-bottom:max(10px,env(safe-area-inset-bottom,0px),var(--system-bottom));
+ --fs-side:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px),var(--system-side))
+}
+.mobile-fullscreen body{padding-inline:var(--fs-side)}
+.mobile-fullscreen .app{padding-top:var(--fs-top);padding-bottom:calc(102px + var(--fs-bottom))}
+.mobile-fullscreen body.game-focus .app{padding-bottom:calc(16px + var(--fs-bottom))}
+.mobile-fullscreen .nav{bottom:var(--fs-bottom);width:calc(100% - 20px - 2 * var(--fs-side))}
+.mobile-fullscreen .overlay{padding:var(--fs-top) calc(20px + var(--fs-side)) var(--fs-bottom)}
+.mobile-fullscreen .modal{max-height:100%;overflow:auto}
+</style>
+</head>
 <body>
 <div class="app">
 <div class="top"><div class="brand"><div class="logo"><img src="/lion-avatar.png" alt="Lion"></div><b>Lion Gift</b></div><button aria-label="Пополнить баланс" class="balanceBtn" id="balanceBtn"><small>Баланс</small><strong id="balance">0 ⭐</strong></button></div>
@@ -3248,7 +3261,26 @@ window.addEventListener('pageshow',lockLionScale);
 
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{
 exitGameFocus();document.querySelectorAll('.n').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));$(b.dataset.page).classList.add('active');if(b.dataset.page==='profile'&&initData)refreshState();if(b.dataset.page==='games'&&rocket?.status==='running')pollRocket()});
-if(tg){tg.ready();tg.expand();const u=tg.initDataUnsafe&&tg.initDataUnsafe.user;if(u){$('pname').textContent=[u.first_name,u.last_name].filter(Boolean).join(' ');$('pid').textContent='ID: '+u.id;if(Number(u.id)===OWNER_TELEGRAM_ID){isAdmin=true;document.body.classList.add('ownerView');if($('adminOpen')){$('adminOpen').classList.add('show');$('adminOpen').style.display='block';}}}}
+function setupMobileFullscreen(){
+ if(!['ios','android','android_x'].includes(tg.platform)||!tg.isVersionAtLeast?.('8.0')||!tg.requestFullscreen)return;
+ const root=document.documentElement;
+ function sync(){
+  const safe=tg.safeAreaInset||{},content=tg.contentSafeAreaInset||{};
+  const inset=side=>(safe[side]||0)+(content[side]||0);
+  root.style.setProperty('--system-top',(safe.top||0)+'px');
+  root.style.setProperty('--controls-top',Math.max(44,content.top||0)+'px');
+  root.style.setProperty('--system-bottom',inset('bottom')+'px');
+  root.style.setProperty('--system-side',Math.max(inset('left'),inset('right'))+'px');
+  root.classList.toggle('mobile-fullscreen',!!tg.isFullscreen);
+ }
+ for(const event of ['fullscreenChanged','safeAreaChanged','contentSafeAreaChanged','viewportChanged'])tg.onEvent(event,sync);
+ tg.onEvent('fullscreenFailed',()=>{sync();if(!tg.isFullscreen)tg.expand()});
+ sync();
+ if(!tg.isFullscreen){
+  try{tg.requestFullscreen()}catch{tg.expand()}
+ }
+}
+if(tg){tg.ready();tg.expand();setupMobileFullscreen();const u=tg.initDataUnsafe&&tg.initDataUnsafe.user;if(u){$('pname').textContent=[u.first_name,u.last_name].filter(Boolean).join(' ');$('pid').textContent='ID: '+u.id;if(Number(u.id)===OWNER_TELEGRAM_ID){isAdmin=true;document.body.classList.add('ownerView');if($('adminOpen')){$('adminOpen').classList.add('show');$('adminOpen').style.display='block';}}}}
 renderGiftArt($('dailyBearArt'),{emoji:'🧸'});buildRewards();renderRocketAxis();;renderMines();update();setInterval(()=>{updateDailyUI();updateShareTaskUI()},1000);refreshState();
 </script>
 <script src="/broadcast.js?v=3"></script>
