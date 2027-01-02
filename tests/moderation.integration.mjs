@@ -571,6 +571,19 @@ for row in sys.stdin:
   assert.deepEqual(JSON.parse(await cmd('HGET',u,'inventory')),[]);
   await call('arena-join',entry,409);
   await cmd('FLUSHDB');
+  await call('admin-relay-check',{},403);
+  const relayCheck=()=>call('admin-relay-check',{},200,adminAuth);
+  assert.equal((await relayCheck()).connected,false);
+  const connection={id:'relay',user:{username:'Lion_Ralayer'},is_enabled:true,rights:{can_view_gifts_and_stars:true}};
+  await update({business_connection:connection});
+  const previousFetch=globalThis.fetch;
+  globalThis.fetch=async(url,opts)=>url.endsWith('/getBusinessConnection')?Response.json({ok:true,result:connection}):
+    url.endsWith('/getBusinessAccountGifts')?Response.json({ok:true,result:{total_count:2}}):previousFetch(url,opts);
+  assert.equal((await relayCheck()).count,2);
+  connection.is_enabled=false;
+  assert.equal((await relayCheck()).connected,false);
+  globalThis.fetch=previousFetch;
+  await cmd('FLUSHDB');
   const lookup=()=>call('admin-last-topup',{userId:'7'},200,adminAuth);
   const deposit=amount=>update({message:{from:{id:7},successful_payment:{
     currency:'XTR',total_amount:amount,telegram_payment_charge_id:'pay'+amount,
@@ -582,11 +595,24 @@ for row in sys.stdin:
   await cmd('HDEL',u,'lastTopup');
   const previous=await lookup();
   assert.equal(previous.amount,10);
+  await cmd('DEL','lion:rate:admin:42');
+  const percent={code:'EXTRA10',kind:'percent',reward:10,limit:3};
+  await call('admin-create-promo',{...percent,reward:101},400,adminAuth);
+  await call('admin-create-promo',percent,200,adminAuth);
+  const activeBonus=await call('activate-promo',{code:percent.code});
+  assert.equal(activeBonus.balance,10);
+  assert.equal(activeBonus.nextBonus,10);
+  await call('admin-create-promo',{...percent,code:'EXTRA20',reward:20},200,adminAuth);
+  assert.equal((await call('activate-promo',{code:'EXTRA20'},409)).error,'BONUS_PENDING');
   await deposit(50);
+  await deposit(50);
+  assert.equal(await cmd('HGET',u,'balance'),'65');
+  assert.equal(await cmd('HGET',u,'nextBonus'),null);
   const refundLast=(p,status)=>call('admin-refund-last',{userId:'7',...p},status,adminAuth);
   assert.equal((await refundLast(previous,409)).error,'TOPUP_CHANGED');
   const lastPayment=await lookup();
   assert.equal(lastPayment.chargeId,'pay50');
+  assert.equal(lastPayment.bonus,5);
   assert.equal((await refundLast(lastPayment,200)).balance,10);
   assert.equal((await refundLast(lastPayment,409)).error,'ALREADY_REFUNDED');
   assert.equal((await call('admin-last-topup',{userId:'7'},409,adminAuth)).error,'ALREADY_REFUNDED');

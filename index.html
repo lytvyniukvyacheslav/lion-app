@@ -893,10 +893,15 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 
 <div class="overlay" id="win"><div class="modal"><div class="winEmoji" id="wemoji"><img class="nftArt" src="/gift-box.svg" alt="Подарок"></div><h2 id="wname">Подарок</h2><div class="pill" id="wprice" style="display:inline-block">0 ⭐</div><div class="actions" id="winActions"><button id="keep">Оставить</button><button id="sellNow" class="secondary">Продать</button></div><button id="nothingClose" class="closeBtn" style="display:none;width:100%;margin-top:14px">Закрыть</button></div></div>
 <div class="overlay" id="topup"><div class="modal"><h2>Пополнить баланс</h2>
+<details class="assetsCard"><summary>Оценить NFT <small>Просмотр</small></summary>
+<p>Подарки остаются у вас. Переводы и пополнение через NFT недоступны. Промокоды на пополнение действуют только для Stars.</p>
+<button id="estimateNft">Показать оценку моих NFT</button>
+<p id="estimateResult" role="status"></p></details>
 <form id="payForm" novalidate>
 <label for="payAmount">Сумма от 10 до 10 000 ⭐</label>
 <input id="payAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="Своя сумма" aria-describedby="payMsg">
 <div class="topups" id="topups"></div>
+<div id="bonusPreview" style="color:#ffda85;font-size:13px" aria-live="polite"></div>
 <button id="paySubmit" class="primary" type="submit" disabled>Пополнить</button>
 <div id="payMsg" role="status"></div></form><div class="promoBox"><div class="promoTitle">ПРОМОКОД</div><div class="promoRow"><input id="promoInput" class="promoInput" maxlength="24" autocomplete="off" placeholder="Код"><button id="promoApply" class="promoApply">АКТИВИРОВАТЬ</button></div><div id="promoMsg" class="promoMsg"></div></div><button id="closeTopup" class="closeBtn secondary" style="margin-top:14px">Закрыть</button></div></div>
 
@@ -907,6 +912,10 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 <div id="rateButtons"></div><p id="rateStatus" aria-live="polite"></p>
 Относительно базы для новых раундов. 0% возвращает обычные условия. Выбор сохраняется до следующей смены. В Минах и Апгрейде при повышении выплаты могут превышать ставки в среднем. В Арене меняется комиссия, в Краше есть предел роста.
 </details>
+<details class="assetsCard"><summary>Приём NFT · проверка</summary>
+<p>@Lion_Ralayer · Только проверка доступа. Переводы и обмен на баланс отключены.</p>
+<button id="relayCheck">Проверить подключение</button>
+<p id="relayResult" role="status"></p></details>
 <details id="visitorPanel">
     <summary>Пользователи</summary>
     <div class="adminHint">Входы с начала учёта. Время по твоему устройству. Баланс на момент загрузки.</div>
@@ -916,6 +925,7 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
   </details>
   <div class="adminGrid">
     <div class="adminField full"><label>Промокод</label><input id="adminPromoCode" class="adminInput" maxlength="24" placeholder="Напр. LION50"></div>
+    <div class="adminField full"><label for="promoKind">Тип промокода</label><select class="adminInput" id="promoKind"><option value="fixed">Сразу на баланс ⭐</option><option value="percent">Процент к следующему пополнению Stars</option></select></div>
     <div class="adminField"><label for="adminPromoReward">Награда за активацию · до 10 000 000 ⭐</label><input id="adminPromoReward" class="adminInput" type="number" min="1" max="10000000" value="50"></div>
     <div class="adminField"><label>Лимит активаций</label><input id="adminPromoLimit" class="adminInput" type="number" min="0" max="1000000" value="100"></div>
     <div class="adminField full"><label>Действует до (можно оставить пустым)</label><input id="adminPromoExpires" class="adminInput" type="datetime-local"></div>
@@ -1079,7 +1089,34 @@ function currentRate(action){
 }
 async function api(action,method='GET',body){if(!initData)throw new Error('Открой Lion внутри Telegram');const r=await fetch('/api/index?action='+encodeURIComponent(action),{method,headers:{'X-Lion-Rate':String(currentRate(action)),Authorization:'tma '+initData,...(action==='state'&&launchPending?{'X-Lion-Launch':'1'}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});const data=await r.json().catch(()=>({}));if(r.status===409&&data.rates){alert('Условия игры изменились. Ставка не принята. Обновите страницу.')}if(!r.ok){const e=new Error(data.error||'Ошибка сервера');e.data=data;throw e}if(action==='state')launchPending=false;return data}
 let allowNFT=false;
+$('estimateNft').onclick=async()=>{
+ const btn=$('estimateNft'),msg=$('estimateResult');
+ btn.disabled=true;msg.textContent='Проверяем подарки Telegram…';
+ try{
+  const p=await api('my-collectibles','POST',{});
+  const lines=p.gifts.map(g=>g.title+' #'+g.number+' · '+(g.estimate?g.estimate+' ⭐':'нет оценки'));
+  msg.style.whiteSpace='pre-line';
+  msg.textContent=lines.length?'Каталог Lion Gift · 31.12.2026\n'+lines.join('\n')+(p.next?'\nОстальные в профиле → Мои NFT':''):'Нет доступных подарков.';
+ }catch{msg.textContent='Не удалось загрузить подарки.'}
+ finally{btn.disabled=false}
+};
+$('relayCheck').onclick=async()=>{
+ const btn=$('relayCheck'),msg=$('relayResult');
+ btn.disabled=true;msg.textContent='Проверяем…';
+ try{
+  const r=await api('admin-relay-check','POST',{});
+  msg.textContent=!r.connected?'Подключите Lion Gift к @Lion_Ralayer через Telegram Business. Если уже подключали, переподключите бота.':
+   !r.readable?'Подключён. Нужно разрешение на просмотр подарков и звёзд.':'Подключён. Доступно коллекционных подарков — '+r.count;
+ }catch{msg.textContent='Не удалось проверить доступ. Проверьте настройки бизнес-бота.'}
+ finally{btn.disabled=false}
+};
+let nextBonus=0;
+function bonusPreview(){
+ const n=Number($('payAmount').value),extra=Math.floor(n*nextBonus/100);
+ $('bonusPreview').textContent=nextBonus?'Бонус +'+nextBonus+'% · '+(Number.isSafeInteger(n)&&extra>0?'получите '+(n+extra)+' ⭐ (бонус '+extra+' ⭐)':'от '+Math.ceil(100/nextBonus)+' ⭐')+' · округление вниз':'';
+}
 function applyState(s){
+ if(s.nextBonus!==undefined){nextBonus=s.nextBonus;bonusPreview()}
  if(s.rates)showRates(s.rates);
  if(s.isAdmin===true&&s.arcadeBeta&&!window.arcadeOwner){
    window.arcadeOwner=s.arcadeBeta;
@@ -1245,6 +1282,7 @@ document.querySelectorAll('[data-game]').forEach(btn=>btn.onclick=()=>{
  let pendingInvoice=false;
  function render(){
   const v=field.value.trim(),valid=/^[1-9][0-9]{1,4}$/.test(v)&&Number(v)<=10000;
+  bonusPreview();
   field.disabled=pendingInvoice;
   submit.disabled=pendingInvoice||!valid;
   submit.textContent=pendingInvoice?'Открываем счёт…':valid?'Пополнить на '+v+' ⭐':'Пополнить';
@@ -1283,10 +1321,10 @@ document.querySelectorAll('[data-game]').forEach(btn=>btn.onclick=()=>{
 
 function setPromoMsg(text,type=''){const el=$('promoMsg');if(!el)return;el.textContent=text||'';el.className='promoMsg'+(type?' '+type:'')}
 $('promoInput').addEventListener('input',e=>{e.target.value=String(e.target.value||'').toUpperCase().replace(/[^A-Z0-9_-]/g,'');setPromoMsg('')});
-$('promoApply').onclick=async()=>{const code=String($('promoInput').value||'').trim().toUpperCase();if(code.length<3){setPromoMsg('Введите промокод','err');return}const b=$('promoApply');b.disabled=true;setPromoMsg('Проверяем…');try{const d=await api('activate-promo','POST',{code});applyState(d);$('promoInput').value='';setPromoMsg(`Готово ✅ +${Number(d.promoReward||0)} ⭐`,'ok')}catch(e){const map={PROMO_NOT_FOUND:'Промокод не найден',PROMO_INACTIVE:'Промокод выключен',PROMO_EXPIRED:'Срок промокода закончился',PROMO_LIMIT:'Лимит активаций закончился',PROMO_ALREADY_USED:'Вы уже использовали этот промокод',BAD_PROMO_CODE:'Неверный формат промокода'};setPromoMsg(map[e.message]||('Ошибка: '+e.message),'err')}finally{b.disabled=false}};
+$('promoApply').onclick=async()=>{const code=String($('promoInput').value||'').trim().toUpperCase();if(code.length<3){setPromoMsg('Введите промокод','err');return}const b=$('promoApply');b.disabled=true;setPromoMsg('Проверяем…');try{const d=await api('activate-promo','POST',{code});applyState(d);$('promoInput').value='';setPromoMsg(d.promoPercent?'Бонус +'+d.promoPercent+'% к следующему пополнению Stars':`Готово ✅ +${Number(d.promoReward||0)} ⭐`,'ok')}catch(e){const map={BONUS_PENDING:'Уже есть бонус к пополнению',PROMO_NOT_FOUND:'Промокод не найден',PROMO_INACTIVE:'Промокод выключен',PROMO_EXPIRED:'Срок промокода закончился',PROMO_LIMIT:'Лимит активаций закончился',PROMO_ALREADY_USED:'Вы уже использовали этот промокод',BAD_PROMO_CODE:'Неверный формат промокода'};setPromoMsg(map[e.message]||('Ошибка: '+e.message),'err')}finally{b.disabled=false}};
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function promoExpiryText(ts){if(!Number(ts))return 'без срока';const d=new Date(Number(ts));return d.toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'})}
-async function loadAdminPromos(){if(!isAdmin)return;const box=$('adminPromoList');box.innerHTML='<div class="empty">Загрузка…</div>';try{const d=await api('admin-list-promos');const rows=Array.isArray(d.promos)?d.promos:[];box.innerHTML=rows.length?rows.map(p=>`<div class="adminPromo"><div class="adminPromoTop"><div class="adminPromoCode">${esc(p.code)}</div><button class="adminToggle ${p.active?'':'off'}" data-admin-toggle="${esc(p.code)}" data-active="${p.active?'1':'0'}">${p.active?'ВКЛ':'ВЫКЛ'}</button></div><div class="adminPromoMeta">+${Number(p.reward||0)} ⭐ · использовано ${Number(p.used||0)}${Number(p.limit||0)>0?' / '+Number(p.limit):' / ∞'}<br>Срок: ${promoExpiryText(p.expiresAt)}</div></div>`).join(''):'<div class="empty">Промокодов пока нет</div>'}catch(e){box.innerHTML='<div class="promoMsg err">Ошибка: '+esc(e.message)+'</div>'}}
+async function loadAdminPromos(){if(!isAdmin)return;const box=$('adminPromoList');box.innerHTML='<div class="empty">Загрузка…</div>';try{const d=await api('admin-list-promos');const rows=Array.isArray(d.promos)?d.promos:[];box.innerHTML=rows.length?rows.map(p=>`<div class="adminPromo"><div class="adminPromoTop"><div class="adminPromoCode">${esc(p.code)}</div><button class="adminToggle ${p.active?'':'off'}" data-admin-toggle="${esc(p.code)}" data-active="${p.active?'1':'0'}">${p.active?'ВКЛ':'ВЫКЛ'}</button></div><div class="adminPromoMeta">+${Number(p.reward||0)}${p.kind==='percent'?'% к пополнению':' ⭐'} · использовано ${Number(p.used||0)}${Number(p.limit||0)>0?' / '+Number(p.limit):' / ∞'}<br>Срок: ${promoExpiryText(p.expiresAt)}</div></div>`).join(''):'<div class="empty">Промокодов пока нет</div>'}catch(e){box.innerHTML='<div class="promoMsg err">Ошибка: '+esc(e.message)+'</div>'}}
 let visitorOffset=0,visitorRequest=0;
 async function showVisitors(offset){
  if(!isAdmin)return;
@@ -1326,7 +1364,12 @@ $('visitorNext').onclick=()=>showVisitors(visitorOffset+25);
 $('adminOpen').onclick=async()=>{if(!isAdmin)return;$('adminModal').classList.add('show');await loadAdminPromos()};
 $('adminClose').onclick=()=>{$('visitorPanel').open=false;$('adminModal').classList.remove('show')};
 $('adminPromoCode').addEventListener('input',e=>{e.target.value=String(e.target.value||'').toUpperCase().replace(/[^A-Z0-9_-]/g,'')});
-$('adminCreatePromo').onclick=async()=>{const code=String($('adminPromoCode').value||'').trim().toUpperCase(),reward=Number($('adminPromoReward').value||0),limit=Number($('adminPromoLimit').value||0),rawExp=$('adminPromoExpires').value,expiresAt=rawExp?new Date(rawExp).getTime():0;const b=$('adminCreatePromo'),m=$('adminPromoMsg');m.className='promoMsg';if(code.length<3){m.textContent='Введите код минимум из 3 символов';m.classList.add('err');return}if(!Number.isInteger(reward)||reward<1||reward>10000000){m.textContent='Введите целую награду от 1 до 10 000 000 ⭐';m.classList.add('err');return}b.disabled=true;m.textContent='Создаём…';try{const d=await api('admin-create-promo','POST',{code,reward,limit,expiresAt});m.textContent='Промокод '+d.promo.code+' создан ✅';m.className='promoMsg ok';$('adminPromoCode').value='';await loadAdminPromos()}catch(e){m.textContent='Ошибка: '+e.message;m.className='promoMsg err'}finally{b.disabled=false}};
+$('promoKind').onchange=()=>{
+ const pct=$('promoKind').value==='percent',field=$('adminPromoReward');
+ field.max=pct?100:10000000;field.value=pct?10:50;
+ field.labels[0].textContent=pct?'Бонус от 1 до 100%':'Награда за активацию · до 10 000 000 ⭐';
+};
+$('adminCreatePromo').onclick=async()=>{const code=String($('adminPromoCode').value||'').trim().toUpperCase(),reward=Number($('adminPromoReward').value||0),limit=Number($('adminPromoLimit').value||0),rawExp=$('adminPromoExpires').value,expiresAt=rawExp?new Date(rawExp).getTime():0;const b=$('adminCreatePromo'),m=$('adminPromoMsg');m.className='promoMsg';if(code.length<3){m.textContent='Введите код минимум из 3 символов';m.classList.add('err');return}if(!Number.isInteger(reward)||reward<1||reward>Number($('adminPromoReward').max)){m.textContent=$('promoKind').value==='percent'?'Введите целый процент от 1 до 100':'Введите целую награду от 1 до 10 000 000 ⭐';m.classList.add('err');return}b.disabled=true;m.textContent='Создаём…';try{const d=await api('admin-create-promo','POST',{kind:$('promoKind').value,code,reward,limit,expiresAt});m.textContent='Промокод '+d.promo.code+' создан ✅';m.className='promoMsg ok';$('adminPromoCode').value='';await loadAdminPromos()}catch(e){m.textContent='Ошибка: '+e.message;m.className='promoMsg err'}finally{b.disabled=false}};
 $('adminPromoList').onclick=async e=>{const b=e.target.closest('[data-admin-toggle]');if(!b)return;b.disabled=true;try{await api('admin-set-promo-active','POST',{code:b.dataset.adminToggle,active:b.dataset.active!=='1'});await loadAdminPromos()}catch(err){alert('Ошибка: '+err.message);b.disabled=false}};
 
 {
@@ -1354,7 +1397,7 @@ $('adminPromoList').onclick=async e=>{const b=e.target.closest('[data-admin-togg
     const p=await api('admin-last-topup','POST',{userId});
     if(input.value.trim()!==userId||!$('adminModal').classList.contains('show'))return reset();
     preview={userId,chargeId:p.chargeId,amount:p.amount};
-    msg.textContent='ID '+userId+' · '+new Date(p.createdAt).toLocaleString('ru-RU')+' · '+p.amount+' ⭐';
+    msg.textContent='ID '+userId+' · '+new Date(p.createdAt).toLocaleString('ru-RU')+' · '+p.amount+' ⭐'+(p.bonus?' · также спишется бонус '+p.bonus+' ⭐':'');
     btn.textContent='Подтвердить возврат '+p.amount+' ⭐';
     btn.hidden=false;
    }

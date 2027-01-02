@@ -220,15 +220,15 @@ function productionOrigin(request) {
 async function ensureWebhook(request) {
   const origin = productionOrigin(request);
   const fingerprint = createHash('sha256').update(BOT_TOKEN).digest('hex').slice(0, 12);
-  // v3 forces one fresh setWebhook after deploying this version.
-  const marker = `lion:webhook:v3:${fingerprint}:${origin}`;
+  // v4 forces one fresh setWebhook after deploying this version.
+  const marker = `lion:webhook:v4:${fingerprint}:${origin}`;
   const existing = await redis(['GET', marker]);
   if (existing === '1') return;
 
   await telegram('setWebhook', {
     url: `${origin}/api/index?action=webhook`,
     secret_token: webhookSecret(),
-    allowed_updates: ['message', 'pre_checkout_query', 'callback_query'],
+    allowed_updates: ['message', 'pre_checkout_query', 'callback_query','business_connection'],
   });
   await redis(['SET', marker, '1', 'EX', 86400]);
 }
@@ -635,9 +635,9 @@ async function getState(userId) {
     'task_channel',
     'task_chat',
     'shareLastClaimed',
-    'mines', 'upgradeLog',
+    'mines', 'upgradeLog', 'nextBonus',
   ]);
-  const [balance, opened, sold, inventoryRaw, pendingRaw, withdrawalsRaw, rocketRaw, betHistoryRaw, dailyLastOpenedRaw, taskChannelRaw, taskChatRaw, shareLastClaimedRaw, minesRaw, upgradeRaw] = Array.isArray(values) ? values : [];
+  const [balance, opened, sold, inventoryRaw, pendingRaw, withdrawalsRaw, rocketRaw, betHistoryRaw, dailyLastOpenedRaw, taskChannelRaw, taskChatRaw, shareLastClaimedRaw, minesRaw, upgradeRaw, nextBonus] = Array.isArray(values) ? values : [];
   let inventory = [];
   let pending = null;
   let withdrawals = [];
@@ -655,7 +655,7 @@ async function getState(userId) {
   try { betHistory = betHistoryRaw ? JSON.parse(betHistoryRaw) : []; } catch {}
   try { mines = minesRaw ? JSON.parse(minesRaw) : null; } catch {}
   return {
-    rates:await readRates(), upgradeLog: JSON.parse(upgradeRaw || '[]'), nftEnabled,
+    nextBonus:Number(nextBonus||0), rates:await readRates(), upgradeLog: JSON.parse(upgradeRaw || '[]'), nftEnabled,
     balance: Number(balance || 0),
     opened: Number(opened || 0),
     sold: Number(sold || 0),
@@ -807,11 +807,26 @@ async function creditSuccessfulPayment(payment, fromUserId) {
     if redis.call('EXISTS', KEYS[1]) == 1 then
       return -1
     end
-    redis.call('SET', KEYS[1], ARGV[2])
+    local pct=tonumber(redis.call('HGET',KEYS[2],'nextBonus') or '0')
+    local bonus=math.floor(tonumber(ARGV[1])*pct/100)
+    local record=ARGV[2]
+    if bonus>0 then
+      local data=cjson.decode(record)
+      data.bonus=bonus
+      data.bonusPercent=pct
+      data.bonusCode=redis.call('HGET',KEYS[2],'nextBonusCode')
+      record=cjson.encode(data)
+    end
+    redis.call('SET', KEYS[1], record)
     redis.call('LPUSH', KEYS[3], ARGV[3])
     redis.call('HSET',KEYS[2],'lastTopup',ARGV[3])
     redis.call('LTRIM', KEYS[3], 0, 499)
-    return change(KEYS[2], ARGV[1], 'payment')
+    local bal=change(KEYS[2], ARGV[1], 'payment')
+    if bonus>0 then
+      redis.call('HDEL',KEYS[2],'nextBonus','nextBonusCode')
+      bal=change(KEYS[2],bonus,'topupBonus')
+    end
+    return bal
   `;
 
   await redis([
@@ -874,7 +889,7 @@ async function latestTopup(id){
   if(!p||p.userId!==id||p.chargeId!==charge||p.currency!=='XTR'||!validTopup(p.amount))
     return {error:'PAYMENT_NOT_VERIFIED'};
   if(p.refundedAt||await redis(['GET',refundKey(charge)]))return {error:'ALREADY_REFUNDED'};
-  return {chargeId:charge,amount:p.amount,createdAt:p.createdAt};
+  return {chargeId:charge,amount:p.amount,bonus:p.bonus||0,createdAt:p.createdAt};
 }
 
 export async function refundStarsPayment(targetUserId, chargeId, latestOnly=false) {
@@ -946,7 +961,7 @@ export async function refundStarsPayment(targetUserId, chargeId, latestOnly=fals
       refundKey(chargeId),
       userKey(targetUserId),
       paymentKey(chargeId),
-      amount,
+      amount+Number(stored.bonus||0),
       JSON.stringify({ userId: targetUserId, chargeId, amount, refundedAt }),
       JSON.stringify(updatedRecord),
     ]);
@@ -1205,6 +1220,13 @@ async function handleWebhook(request) {
   const update = await readObject(request, 262144);
   if (!Number.isSafeInteger(update.update_id)) return reply({error:'INVALID_UPDATE'},400);
 
+  if(update.business_connection){
+    const bc=update.business_connection;
+    if(bc.user?.username?.toLowerCase()==='lion_ralayer'&&bc.id&&bc.is_enabled){
+      await redis(['SET','lion:relay:connection',bc.id]);
+    }
+    return reply({ok:true});
+  }
   if(await tiktokMenu(update))return reply({ok:true});
   if (update.message?.text && await welcome(request, update)) return reply({ok:true});
   if (update.message?.text) await moderation.message(update.message,update.update_id);
@@ -1415,12 +1437,12 @@ function assertAdmin(userId) {
   if (Number(userId) !== ADMIN_TELEGRAM_ID) throw new Error('FORBIDDEN');
 }
 async function getPromo(code) {
-  const values = await redis(['HMGET', promoKey(code), 'reward', 'limit', 'used', 'expiresAt', 'active', 'createdAt']);
+  const values = await redis(['HMGET', promoKey(code), 'reward', 'limit', 'used', 'expiresAt', 'active', 'createdAt', 'kind']);
   if (!Array.isArray(values) || values.every(v => v === null || typeof v === 'undefined')) return null;
-  const [reward, limit, used, expiresAt, active, createdAt] = values;
+  const [reward, limit, used, expiresAt, active, createdAt, kind] = values;
   return {
     code,
-    reward: Number(reward || 0),
+    kind:kind||'fixed', reward: Number(reward || 0),
     limit: Number(limit || 0),
     used: Number(used || 0),
     expiresAt: Number(expiresAt || 0),
@@ -1453,15 +1475,23 @@ async function activatePromo(userId, rawCode) {
     local used = tonumber(redis.call('HGET', KEYS[1], 'used') or '0')
     if lim > 0 and used >= lim then return cjson.encode({code='PROMO_LIMIT'}) end
     if redis.call('SISMEMBER', KEYS[3], ARGV[1]) == 1 then return cjson.encode({code='PROMO_ALREADY_USED'}) end
+    local percent=redis.call('HGET',KEYS[1],'kind')=='percent'
+    if percent and redis.call('HEXISTS',KEYS[2],'nextBonus')==1 then
+      return cjson.encode({code='BONUS_PENDING'})
+    end
     redis.call('SADD', KEYS[3], ARGV[1])
     redis.call('HINCRBY', KEYS[1], 'used', 1)
+    if percent then
+      redis.call('HSET',KEYS[2],'nextBonus',reward,'nextBonusCode',ARGV[3])
+      return cjson.encode({code='OK',percent=reward})
+    end
     local bal = change(KEYS[2], reward, 'promo')
     return cjson.encode({code='OK', reward=reward, balance=bal})
   `;
-  const raw = await redis(['EVAL', script, 3, promoKey(code), userKey(userId), promoUsersKey(code), String(userId), now]);
+  const raw = await redis(['EVAL', script, 3, promoKey(code), userKey(userId), promoUsersKey(code), String(userId), now, code]);
   const result = JSON.parse(raw);
   if (result.code !== 'OK') return { error: result.code };
-  return { code, reward: Number(result.reward || 0), balance: Number(result.balance || 0) };
+  return { code, percent:Number(result.percent||0), reward: Number(result.reward || 0), balance: Number(result.balance || 0) };
 }
 
 const ratesKey='lion:rtp:v1';
@@ -1479,6 +1509,18 @@ async function handleAction(request, action) {
   const denied = await moderation.check(userId,bucket,read ? 120 : bucket === 'admin' ? 10 : 40);
   if (denied) return reply({error:denied},denied==='BLOCKED'?403:429);
 
+  if(action==='admin-relay-check'){
+    await ensureWebhook(request);
+    const id=await redis(['GET','lion:relay:connection']);
+    if(!id)return reply({connected:false});
+    const bc=await telegram('getBusinessConnection',{business_connection_id:id});
+    if(!bc.is_enabled||bc.id!==id||bc.user?.username?.toLowerCase()!=='lion_ralayer')
+      return reply({connected:false});
+    if(!bc.rights?.can_view_gifts_and_stars)return reply({connected:true,readable:false});
+    const page=await telegram('getBusinessAccountGifts',{business_connection_id:id,limit:1,
+      exclude_unlimited:true,exclude_limited_upgradable:true,exclude_limited_non_upgradable:true});
+    return reply({connected:true,readable:true,count:page.total_count});
+  }
   if(action==='my-collectibles'){
     const {offset=''}=await readObject(request);
     if(typeof offset!=='string'||offset.length>1024)return reply({error:'BAD_OFFSET'},400);
@@ -1589,7 +1631,7 @@ async function handleAction(request, action) {
       return reply({ error: result.error }, status);
     }
     const state = await getState(userId);
-    return reply({ ...state, promoCode: result.code, promoReward: result.reward });
+    return reply({ ...state, promoCode: result.code, promoReward: result.reward, promoPercent:result.percent });
   }
 
   if (action === 'admin-list-promos') {
@@ -1602,17 +1644,19 @@ async function handleAction(request, action) {
     if (request.method !== 'POST') return reply({ error: 'METHOD' }, 405);
     const body = await readObject(request);
     const code = normalizePromoCode(body.code);
+    const kind=body.kind??'fixed';
+    if(!['fixed','percent'].includes(kind))return reply({error:'BAD_PROMO_KIND'},400);
     const reward = Number(body.reward);
     const limit = Math.floor(Number(body.limit || 0));
     const expiresAt = Math.floor(Number(body.expiresAt || 0));
     const now = Date.now();
     if (!/^[A-Z0-9_-]{3,24}$/.test(code)) return reply({ error: 'BAD_PROMO_CODE' }, 400);
-    if (!Number.isInteger(reward) || reward < 1 || reward > 10000000) return reply({ error: 'BAD_PROMO_REWARD' }, 400);
+    if (!Number.isInteger(reward) || reward < 1 || reward > (kind==='percent'?100:10000000)) return reply({ error: 'BAD_PROMO_REWARD' }, 400);
     if (!Number.isInteger(limit) || limit < 0 || limit > 1000000) return reply({ error: 'BAD_PROMO_LIMIT' }, 400);
     if (expiresAt && (!Number.isFinite(expiresAt) || expiresAt <= now)) return reply({ error: 'BAD_PROMO_EXPIRY' }, 400);
     const existing = await redis(['EXISTS', promoKey(code)]);
     if (Number(existing) === 1) return reply({ error: 'PROMO_EXISTS' }, 409);
-    await redis(['HSET', promoKey(code), 'reward', reward, 'limit', limit, 'used', 0, 'expiresAt', expiresAt || 0, 'active', 1, 'createdAt', now, 'createdBy', userId]);
+    await redis(['HSET', promoKey(code), 'kind',kind,'reward', reward, 'limit', limit, 'used', 0, 'expiresAt', expiresAt || 0, 'active', 1, 'createdAt', now, 'createdBy', userId]);
     await redis(['SADD', 'lion:promos', code]);
     return reply({ promo: await getPromo(code) });
   }
