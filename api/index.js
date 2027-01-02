@@ -879,38 +879,61 @@ async function listRecentPayments(limit = 50) {
   return payments;
 }
 
-// Backfill the per-user pointer from the legacy, newest-first payment list.
+// Build missing history once per player, including payments no longer in the
+// 500-entry shared feed. Merge under the same lock as incoming payments.
 async function recentTopups(id){
- const raw=await redis(['EVAL',`
-   local seen,rows={},{}
-   local function add(c)
-     if not c or seen[c] or #rows>=10 then return end
-     seen[c]=true
-     local raw=redis.call('GET','lion:payment:'..c)
-     if not raw then return end
-     local ok,p=pcall(cjson.decode,raw)
-     if ok and type(p)=='table' and p.userId==tonumber(ARGV[1]) and p.chargeId==c and p.currency=='XTR' then
-       local refunded=tonumber(p.refundedAt or 0)>0 or redis.call('EXISTS','lion:refund:'..c)==1
-       table.insert(rows,{chargeId=c,amount=p.amount,bonus=p.bonus or 0,createdAt=p.createdAt,
-         refunded=refunded,pending=redis.call('EXISTS','lion:refund-lock:'..c)==1})
+ const key=userKey(id);
+ const cursorKey=key+':paymentIndex:v1';
+ let cursor=String(await redis(['GET',cursorKey])??'0');
+ const deadline=Date.now()+3500;
+ for(let page=0;page<16;page++){
+   const [next,keys]=cursor==='done'?['0',[]]:await redis(['SCAN',cursor,'MATCH','lion:payment:*','COUNT',500]);
+   const raw=await redis(['EVAL',`
+     local seen,rows={},{}
+     local function add(c)
+       if not c or seen[c] then return end
+       seen[c]=true
+       local raw=redis.call('GET','lion:payment:'..c)
+       if not raw then return end
+       local ok,p=pcall(cjson.decode,raw)
+       if ok and type(p)=='table' and p.userId==tonumber(ARGV[1]) and p.chargeId==c and p.currency=='XTR'
+          and type(p.amount)=='number' and p.amount>=1 and type(p.createdAt)=='number' then
+         table.insert(rows,{chargeId=c,amount=p.amount,bonus=p.bonus or 0,createdAt=p.createdAt,refunded=tonumber(p.refundedAt or 0)>0,seq=#rows})
+       end
      end
-   end
-   add(redis.call('HGET',KEYS[1],'lastTopup'))
-   for _,c in ipairs(redis.call('LRANGE',KEYS[2],0,9)) do add(c) end
-   if #rows<10 then
-     for _,c in ipairs(redis.call('LRANGE',KEYS[3],0,499)) do
-       add(c)
-       if #rows==10 then break end
+     local existing=redis.call('LRANGE',KEYS[2],0,9)
+     add(redis.call('HGET',KEYS[1],'lastTopup'))
+     for _,c in ipairs(existing) do add(c) end
+     local actual=redis.call('GET',KEYS[3]) or '0'
+     if actual==ARGV[2] and actual~='done' then
+       for i=4,#ARGV do add(ARGV[i]) end
+       actual=ARGV[3]=='0' and 'done' or ARGV[3]
      end
-   end
-   if #rows>0 then
-     redis.call('DEL',KEYS[2])
-     for _,p in ipairs(rows) do redis.call('RPUSH',KEYS[2],p.chargeId) end
-   end
-   return cjson.encode(rows)
- `,3,userKey(id),userKey(id)+':topups','lion:payments',id]);
- const rows=JSON.parse(raw);
- return Array.isArray(rows)?rows.filter(p=>validTopup(p.amount)):[];
+     table.sort(rows,function(a,b)
+       if a.createdAt==b.createdAt then return a.seq<b.seq end
+       return a.createdAt>b.createdAt
+     end)
+     while #rows>10 do table.remove(rows) end
+     local changed=#rows~=#existing
+     for i,p in ipairs(rows) do
+       if existing[i]~=p.chargeId then changed=true end
+       p.seq=nil
+       p.refunded=p.refunded or redis.call('EXISTS','lion:refund:'..p.chargeId)==1
+       p.pending=redis.call('EXISTS','lion:refund-lock:'..p.chargeId)==1
+     end
+     if changed then
+       redis.call('DEL',KEYS[2])
+       for _,p in ipairs(rows) do redis.call('RPUSH',KEYS[2],p.chargeId) end
+     end
+     if actual~=ARGV[2] then redis.call('SET',KEYS[3],actual) end
+     return cjson.encode({cursor=actual,rows=rows})
+   `,3,key,key+':topups',cursorKey,id,cursor,String(next),...keys.map(k=>k.slice('lion:payment:'.length))]);
+   const data=JSON.parse(raw);
+   cursor=data.cursor;
+   if(cursor==='done')return Array.isArray(data.rows)?data.rows.filter(p=>validTopup(p.amount)):[];
+   if(Date.now()>deadline)break;
+ }
+ return null;
 }
 
 async function latestTopup(id){
@@ -1690,7 +1713,8 @@ async function handleAction(request, action) {
       return reply({error:'INVALID_USER_ID'},400);
     if(action==='admin-recent-topups'||action==='admin-refund-selected'){
       const payments=await recentTopups(id);
-      if(action==='admin-recent-topups')return reply({payments});
+      if(!payments)return reply({error:'INDEXING'},409);
+      if(action==='admin-recent-topups')return reply({userId:String(id),payments});
       const selected=payments.find(p=>p.chargeId===body.chargeId);
       if(!selected||selected.amount!==body.amount||selected.bonus!==body.bonus)
         return reply({error:'TOPUP_CHANGED'},409);

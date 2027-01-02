@@ -1507,19 +1507,20 @@ $('adminPromoList').onclick=async e=>{const b=e.target.closest('[data-admin-togg
    }else{
     const data=await api('admin-recent-topups','POST',{userId});
     if(current!==version)return;
+    if(data.userId!==userId)throw Error('ID_MISMATCH');
     payments=data.payments;target=userId;
-    if(!payments.length){msg.textContent='Нет доступных пополнений.';return}
+    if(!payments.length){msg.textContent='У игрока '+userId+' нет доступных пополнений.';return}
     list.add(new Option('Выберите платёж · найдено '+payments.length,''));
     payments.forEach((item,i)=>{
      const o=new Option((i+1)+'. '+item.amount+' ⭐ · '+new Date(item.createdAt).toLocaleString('ru-RU')+(item.refunded?' · возвращено':item.pending?' · в обработке':''),String(i));
      o.disabled=item.refunded||item.pending;list.add(o);
     });
-    list.hidden=false;msg.textContent='';
+    list.hidden=false;msg.textContent='ID '+userId+' · последних пополнений '+payments.length;
    }
   }catch(e){
    if(current!==version)return;
    msg.className='promoMsg err';
-   msg.textContent=({ALREADY_REFUNDED:'Платёж уже возвращён.',TOPUP_CHANGED:'Список изменился. Повторите поиск.',REFUND_PENDING:'Возврат уже обрабатывается.',PAYMENT_NOT_VERIFIED:'Не удалось проверить платёж.',RATE_LIMIT:'Слишком много запросов. Попробуйте позже.'})[e.message]||(send?'Статус возврата неизвестен. Проверьте транзакции Telegram.':'Не удалось загрузить платежи.');
+   msg.textContent=({INDEXING:'Загружаем архив игрока. Нажмите «Найти» ещё раз для продолжения.',ALREADY_REFUNDED:'Платёж уже возвращён.',TOPUP_CHANGED:'Список изменился. Повторите поиск.',REFUND_PENDING:'Возврат уже обрабатывается.',PAYMENT_NOT_VERIFIED:'Не удалось проверить платёж.',RATE_LIMIT:'Слишком много запросов. Попробуйте позже.'})[e.message]||(send?'Статус возврата неизвестен. Проверьте транзакции Telegram.':'Не удалось загрузить платежи.');
   }finally{input.disabled=find.disabled=btn.disabled=false}
  }
  find.onclick=()=>refund(false);

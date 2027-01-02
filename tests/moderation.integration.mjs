@@ -702,8 +702,19 @@ for row in sys.stdin:
    await cmd('DEL','lion:rate:admin:42');
    await call('admin-refund-selected',selected,409,adminAuth);
    assert.equal(messages.filter(m=>m.telegram_payment_charge_id==='pay103').length,1);
-   await cmd('DEL',u+':topups');
-   assert.equal((await recent()).payments.length,10);
+   await cmd('DEL',u+':topups',u+':paymentIndex:v1','lion:payments');
+   await cmd('HDEL',u,'lastTopup');
+   const foreign={userId:8,amount:999,chargeId:'foreign',currency:'XTR',createdAt:Date.now()+5000};
+   await cmd('SET','lion:payment:foreign',JSON.stringify(foreign));
+   await cmd('LPUSH','lion:payments','foreign');
+   const restored=await recent();
+   assert.equal(restored.userId,'7');
+   assert.deepEqual(restored.payments.map(p=>p.amount),[111,110,109,108,107,106,105,104,103,102]);
+   const other=await call('admin-recent-topups',{userId:'8'},200,adminAuth);
+   assert.deepEqual(other.payments.map(p=>p.amount),[999]);
+   await call('admin-refund-selected',{userId:7,...other.payments[0]},409,adminAuth);
+   await deposit(112);
+   assert.equal((await recent()).payments[0].amount,112);
    await cmd('FLUSHDB');
   }
   const stakeGift={id:'abcdabcdabcdabcd',key:'nft-instant-ramen',price:624,source:'nft-case',name:'Instant Ramen',withdrawOnly:true};
