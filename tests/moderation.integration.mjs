@@ -679,6 +679,33 @@ for row in sys.stdin:
   const totals=key=>report.days.reduce((n,d)=>n+d[key],0);
   assert.deepEqual(['income','refund','payments','refunds','rewards','reversed'].map(totals),[60,50,2,1,5,5]);
   await cmd('FLUSHDB');
+  {
+   const mine='lion:user:42';
+   await cmd('HSET',mine,'balance',321,'opened',8,'sold',6,'betHistory','[{}]','upgradeLog','[{}]','inventory','[{"id":"demo"}]');
+   await cmd('HSET',u,'sold',22);
+   await call('admin-reset-my-stats',{confirm:true},403);
+   await call('admin-reset-my-stats',{confirm:true,userId:7},400,adminAuth);
+   const cleared=await call('admin-reset-my-stats',{confirm:true},200,adminAuth);
+   assert.deepEqual([cleared.balance,cleared.opened,cleared.sold,cleared.betHistory,cleared.upgradeLog,cleared.inventory],[321,0,0,[],[],[{id:'demo'}]]);
+   assert.equal(await cmd('HGET',u,'sold'),'22');
+   for(let k=101;k<=111;k++)await deposit(k);
+   const recent=()=>call('admin-recent-topups',{userId:7},200,adminAuth);
+   const ten=await recent();
+   assert.deepEqual(ten.payments.map(x=>x.amount),[111,110,109,108,107,106,105,104,103,102]);
+   const selected={userId:7,...ten.payments[8]};
+   await call('admin-refund-selected',{...selected,amount:49},409,adminAuth);
+   await call('admin-refund-selected',{...selected,chargeId:'pay101',amount:101},409,adminAuth);
+   const paidBack=await call('admin-refund-selected',selected,200,adminAuth);
+   assert.equal(paidBack.amount,103);
+   assert.equal(paidBack.balance,1063);
+   assert.equal((await recent()).payments[8].refunded,true);
+   await cmd('DEL','lion:rate:admin:42');
+   await call('admin-refund-selected',selected,409,adminAuth);
+   assert.equal(messages.filter(m=>m.telegram_payment_charge_id==='pay103').length,1);
+   await cmd('DEL',u+':topups');
+   assert.equal((await recent()).payments.length,10);
+   await cmd('FLUSHDB');
+  }
   const stakeGift={id:'abcdabcdabcdabcd',key:'nft-instant-ramen',price:624,source:'nft-case',name:'Instant Ramen',withdrawOnly:true};
   await cmd('HSET',u,'balance',500,'inventory',JSON.stringify([stakeGift]));
   const startStake=(id,amount,extra={},status=200)=>call('staking-start',{id:id.repeat(32),amount,...extra},status);

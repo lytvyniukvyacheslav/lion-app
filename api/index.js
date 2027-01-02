@@ -826,6 +826,11 @@ async function creditSuccessfulPayment(payment, fromUserId) {
     end
     redis.call('SET', KEYS[1], record)
     redis.call('LPUSH', KEYS[3], ARGV[3])
+    local recent=KEYS[2]..':topups'
+    local prev=redis.call('HGET',KEYS[2],'lastTopup')
+    if prev and redis.call('LLEN',recent)==0 then redis.call('LPUSH',recent,prev) end
+    redis.call('LPUSH',recent,ARGV[3])
+    redis.call('LTRIM',recent,0,9)
     redis.call('HSET',KEYS[2],'lastTopup',ARGV[3])
     redis.call('LTRIM', KEYS[3], 0, 499)
     local bal=change(KEYS[2], ARGV[1], 'payment')
@@ -875,6 +880,39 @@ async function listRecentPayments(limit = 50) {
 }
 
 // Backfill the per-user pointer from the legacy, newest-first payment list.
+async function recentTopups(id){
+ const raw=await redis(['EVAL',`
+   local seen,rows={},{}
+   local function add(c)
+     if not c or seen[c] or #rows>=10 then return end
+     seen[c]=true
+     local raw=redis.call('GET','lion:payment:'..c)
+     if not raw then return end
+     local ok,p=pcall(cjson.decode,raw)
+     if ok and type(p)=='table' and p.userId==tonumber(ARGV[1]) and p.chargeId==c and p.currency=='XTR' then
+       local refunded=tonumber(p.refundedAt or 0)>0 or redis.call('EXISTS','lion:refund:'..c)==1
+       table.insert(rows,{chargeId=c,amount=p.amount,bonus=p.bonus or 0,createdAt=p.createdAt,
+         refunded=refunded,pending=redis.call('EXISTS','lion:refund-lock:'..c)==1})
+     end
+   end
+   add(redis.call('HGET',KEYS[1],'lastTopup'))
+   for _,c in ipairs(redis.call('LRANGE',KEYS[2],0,9)) do add(c) end
+   if #rows<10 then
+     for _,c in ipairs(redis.call('LRANGE',KEYS[3],0,499)) do
+       add(c)
+       if #rows==10 then break end
+     end
+   end
+   if #rows>0 then
+     redis.call('DEL',KEYS[2])
+     for _,p in ipairs(rows) do redis.call('RPUSH',KEYS[2],p.chargeId) end
+   end
+   return cjson.encode(rows)
+ `,3,userKey(id),userKey(id)+':topups','lion:payments',id]);
+ const rows=JSON.parse(raw);
+ return Array.isArray(rows)?rows.filter(p=>validTopup(p.amount)):[];
+}
+
 async function latestTopup(id){
   const charge=await redis(['EVAL',`
     local last=redis.call('HGET',KEYS[1],'lastTopup')
@@ -925,9 +963,15 @@ export async function refundStarsPayment(targetUserId, chargeId, latestOnly=fals
   }
   const amount = stored.amount;
   const lock = latestOnly ? await redis(['EVAL',`
-    if redis.call('HGET',KEYS[1],'lastTopup')~=ARGV[1] then return 'CHANGED' end
+    if ARGV[2]=='recent' then
+      local found=false
+      for _,c in ipairs(redis.call('LRANGE',KEYS[1]..':topups',0,9)) do
+        if c==ARGV[1] then found=true end
+      end
+      if not found then return 'CHANGED' end
+    elseif redis.call('HGET',KEYS[1],'lastTopup')~=ARGV[1] then return 'CHANGED' end
     return redis.call('SET',KEYS[2],'1','NX','EX',120)
-  `,2,userKey(targetUserId),'lion:refund-lock:'+chargeId,chargeId])
+  `,2,userKey(targetUserId),'lion:refund-lock:'+chargeId,chargeId,latestOnly==='recent'?'recent':'last'])
     : await redis(['SET', 'lion:refund-lock:' + chargeId, '1', 'NX', 'EX', 120]);
   if(lock==='CHANGED')return {error:'TOPUP_CHANGED'};
   if (lock !== 'OK') return {error:'REFUND_PENDING'};
@@ -1623,12 +1667,36 @@ async function handleAction(request, action) {
     return reply({ payments: await listRecentPayments(limit) });
   }
 
-  if(action==='admin-last-topup'||action==='admin-refund-last'){
+  if(action==='admin-reset-my-stats'){
+    assertAdmin(userId);
+    const body=await readObject(request);
+    if(body.confirm!==true||body.userId!==undefined)return reply({error:'INVALID'},400);
+    const key=userKey(userId);
+    await redis(['EVAL',`
+      local old=redis.call('HMGET',KEYS[1],'opened','sold','betHistory','upgradeLog')
+      redis.call('LPUSH',KEYS[2],cjson.encode({at=ARGV[1],data=old}))
+      redis.call('LTRIM',KEYS[2],0,9)
+      redis.call('HDEL',KEYS[1],'opened','sold','betHistory','upgradeLog')
+      return 1
+    `,2,key,key+':statsResets',Date.now()]);
+    return reply(await getState(userId));
+  }
+
+  if(['admin-last-topup','admin-refund-last','admin-recent-topups','admin-refund-selected'].includes(action)){
     assertAdmin(userId);
     const body=await readObject(request);
     const id=Number(body.userId);
     if(!/^[1-9]\d*$/.test(String(body.userId))||!Number.isSafeInteger(id))
       return reply({error:'INVALID_USER_ID'},400);
+    if(action==='admin-recent-topups'||action==='admin-refund-selected'){
+      const payments=await recentTopups(id);
+      if(action==='admin-recent-topups')return reply({payments});
+      const selected=payments.find(p=>p.chargeId===body.chargeId);
+      if(!selected||selected.amount!==body.amount||selected.bonus!==body.bonus)
+        return reply({error:'TOPUP_CHANGED'},409);
+      const result=await refundStarsPayment(id,selected.chargeId,'recent');
+      return reply(result,result.error?409:200);
+    }
     const p=await latestTopup(id);
     if(p.error)return reply(p,409);
     if(action==='admin-last-topup')return reply(p);

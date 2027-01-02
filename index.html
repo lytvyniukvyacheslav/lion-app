@@ -964,6 +964,11 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
     <button id="mailStop" hidden>Остановить</button>
     <button id="mailReload">Обновить</button>
   </details>
+  <details class="assetsCard"><summary>Моя статистика</summary>
+    <p>Сбросит счётчики кейсов и продаж, историю игр и апгрейдов только в вашем профиле. Баланс, подарки, вклады и финансовый отчёт сохранятся.</p>
+    <button id="resetOwnStats">Сбросить мою статистику</button>
+    <p id="resetOwnMsg" role="status"></p>
+  </details>
   <details id="finance" class="assetsCard">
   <summary>Доходы и расходы <small>⭐ Stars</small></summary>
   <div id="finTabs"><button data-days="1">Сегодня</button><button data-days="7">7 дней</button><button data-days="30">30 дней</button></div>
@@ -999,9 +1004,10 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
   <div id="adminPromoList" class="adminList"></div>
   <div class="adminRefund">
     <div class="adminRefundTitle">↩️ ВОЗВРАТ TELEGRAM STARS</div>
-    <div class="adminRefundHint">Последнее пополнение вернётся игроку в Telegram. С баланса Lion Gift спишется та же сумма, даже если баланс станет отрицательным.</div>
+    <div class="adminRefundHint">Выберите один из 10 последних платежей. В Telegram вернётся вся сумма выбранного платежа. С баланса Lion Gift спишется та же сумма, даже если баланс станет отрицательным.</div>
     <input id="refundUserId" class="adminInput" inputmode="numeric" autocomplete="off" placeholder="Telegram ID игрока">
-    <button id="refundLookup" class="adminRefundBtn" style="background:#364671">Найти последнее пополнение</button>
+    <button id="refundLookup" class="adminRefundBtn" style="background:#364671">Найти 10 последних пополнений</button>
+    <select id="refundList" aria-label="Выбор пополнения" class="adminInput" hidden></select>
     <button id="refundStarsBtn" class="adminRefundBtn" hidden>Подтвердить возврат</button>
     <div id="refundStarsMsg" class="promoMsg"></div>
   </div>
@@ -1456,37 +1462,64 @@ $('adminCreatePromo').onclick=async()=>{const code=String($('adminPromoCode').va
 $('adminPromoList').onclick=async e=>{const b=e.target.closest('[data-admin-toggle]');if(!b)return;b.disabled=true;try{await api('admin-set-promo-active','POST',{code:b.dataset.adminToggle,active:b.dataset.active!=='1'});await loadAdminPromos()}catch(err){alert('Ошибка: '+err.message);b.disabled=false}};
 
 {
- const input=$('refundUserId'),find=$('refundLookup'),btn=$('refundStarsBtn'),msg=$('refundStarsMsg');
- let preview=null;
- const reset=()=>{preview=null;btn.hidden=true;msg.textContent=''};
- input.oninput=reset;
- $('adminClose').addEventListener('click',reset);
- async function refund(confirming){
-  const userId=input.value.trim();
+ const resetBtn=$('resetOwnStats'),resetMsg=$('resetOwnMsg');
+ resetBtn.onclick=async()=>{
+  if(!isAdmin||!confirm('Обнулить статистику в моём профиле и очистить историю игр и апгрейдов?'))return;
+  resetBtn.disabled=true;
+  try{
+   applyState(await api('admin-reset-my-stats','POST',{confirm:true}));
+   resetMsg.textContent='Статистика профиля сброшена.';
+  }catch{resetMsg.textContent='Не удалось подтвердить сброс. Обновите профиль.'}
+  finally{resetBtn.disabled=false}
+ };
+ const input=$('refundUserId'),find=$('refundLookup'),btn=$('refundStarsBtn'),msg=$('refundStarsMsg'),list=$('refundList');
+ let payments=[],target='',version=0;
+ function clear(){
+  version++;payments=[];target='';list.replaceChildren();list.hidden=btn.hidden=true;msg.textContent='';
+ }
+ input.oninput=clear;
+ $('adminClose').addEventListener('click',clear);
+ function choose(){
+  const p=payments[list.value];
+  btn.hidden=!p||p.refunded||p.pending;
+  msg.textContent='';
+  if(btn.hidden)return;
+  msg.textContent='ID '+target+' · '+new Date(p.createdAt).toLocaleString('ru-RU')+' · платёж …'+p.chargeId.slice(-8)+
+    (p.bonus?' · также спишется бонус '+p.bonus+' ⭐':'');
+  btn.textContent='Подтвердить возврат '+p.amount+' ⭐';
+ }
+ list.onchange=choose;
+ async function refund(send){
   if(!isAdmin||find.disabled)return;
-  if(!/^[1-9]\d*$/.test(userId)||!Number.isSafeInteger(Number(userId))){reset();msg.textContent='Введите Telegram ID цифрами';return}
-  if(confirming&&preview?.userId!==userId)return reset();
-  const order=preview;
-  reset();
+  const userId=input.value.trim(),p=payments[list.value];
+  if(send&&(!p||target!==userId||p.refunded||p.pending))return;
+  clear();
+  if(!/^[1-9]\d*$/.test(userId)||!Number.isSafeInteger(Number(userId))){msg.textContent='Введите Telegram ID цифрами';return}
+  const current=version;
   input.disabled=find.disabled=btn.disabled=true;
   msg.className='promoMsg';
-  msg.textContent=confirming?'Возвращаем Stars…':'Ищем платёж…';
+  msg.textContent=send?'Возвращаем Stars…':'Ищем платежи…';
   try{
-   if(confirming){
-    const r=await api('admin-refund-last','POST',order);
+   if(send){
+    const r=await api('admin-refund-selected','POST',{userId,chargeId:p.chargeId,amount:p.amount,bonus:p.bonus});
     if(!r.refunded)throw Error();
-    msg.textContent='Возвращено '+r.amount+' ⭐ игроку '+userId+'. Баланс в игре '+r.balance+' ⭐';
+    if(current===version)msg.textContent='Возвращено '+r.amount+' ⭐ игроку '+userId+'. Баланс в игре '+r.balance+' ⭐';
    }else{
-    const p=await api('admin-last-topup','POST',{userId});
-    if(input.value.trim()!==userId||!$('adminModal').classList.contains('show'))return reset();
-    preview={userId,chargeId:p.chargeId,amount:p.amount};
-    msg.textContent='ID '+userId+' · '+new Date(p.createdAt).toLocaleString('ru-RU')+' · '+p.amount+' ⭐'+(p.bonus?' · также спишется бонус '+p.bonus+' ⭐':'');
-    btn.textContent='Подтвердить возврат '+p.amount+' ⭐';
-    btn.hidden=false;
+    const data=await api('admin-recent-topups','POST',{userId});
+    if(current!==version)return;
+    payments=data.payments;target=userId;
+    if(!payments.length){msg.textContent='Нет доступных пополнений.';return}
+    list.add(new Option('Выберите платёж · найдено '+payments.length,''));
+    payments.forEach((item,i)=>{
+     const o=new Option((i+1)+'. '+item.amount+' ⭐ · '+new Date(item.createdAt).toLocaleString('ru-RU')+(item.refunded?' · возвращено':item.pending?' · в обработке':''),String(i));
+     o.disabled=item.refunded||item.pending;list.add(o);
+    });
+    list.hidden=false;msg.textContent='';
    }
   }catch(e){
+   if(current!==version)return;
    msg.className='promoMsg err';
-   msg.textContent=({NO_TOPUP:'Пополнение не найдено в доступной истории.',ALREADY_REFUNDED:'Последнее пополнение уже возвращено.',TOPUP_CHANGED:'Появился новый платёж. Повторите поиск.',REFUND_PENDING:'Возврат уже обрабатывается.',PAYMENT_NOT_VERIFIED:'Не удалось проверить платёж.',RATE_LIMIT:'Слишком много запросов. Попробуйте позже.'})[e.message]||(confirming?'Статус возврата неизвестен. Проверьте транзакции Telegram.':'Не удалось загрузить платёж.');
+   msg.textContent=({ALREADY_REFUNDED:'Платёж уже возвращён.',TOPUP_CHANGED:'Список изменился. Повторите поиск.',REFUND_PENDING:'Возврат уже обрабатывается.',PAYMENT_NOT_VERIFIED:'Не удалось проверить платёж.',RATE_LIMIT:'Слишком много запросов. Попробуйте позже.'})[e.message]||(send?'Статус возврата неизвестен. Проверьте транзакции Telegram.':'Не удалось загрузить платежи.');
   }finally{input.disabled=find.disabled=btn.disabled=false}
  }
  find.onclick=()=>refund(false);
