@@ -1,3 +1,4 @@
+import {broadcast,subscription} from '../lib/broadcast.js';
 import {financeDay,financeReport} from '../lib/finance.js';
 import {recordDirectGift,recheckDirectGift} from '../lib/direct-gifts.js';
 import {staking} from '../lib/staking.js';
@@ -187,7 +188,7 @@ async function telegram(method, body = {}) {
     body: JSON.stringify(body),
   });
   const data = await response.json();
-  if (!data.ok) throw new Error(data.description || `Telegram ${method} failed`);
+  if (!data.ok) throw Object.assign(new Error(data.description || `Telegram ${method} failed`),{status:data.error_code});
   return data.result;
 }
 
@@ -1172,7 +1173,8 @@ async function welcome(request, update) {
     [{text:'🦁 Открыть бота', web_app:{url:origin + '/'}}],
     [{text:'💬 Наш чат', url:'https://t.me/' + TASKS.chat.chatId.slice(1)},
      {text:'📢 Наш канал', url:'https://t.me/' + TASKS.channel.chatId.slice(1)}],
-    [{text:'🎬 Расценки в TikTok',callback_data:'tiktok_rates'}]
+    [{text:'🎬 Расценки в TikTok',callback_data:'tiktok_rates'}],
+    [{text:'🔔 Подписаться на новости',callback_data:'news:on'}]
   ]};
   const text = '🦁 Добро пожаловать в Lion!\n\nОткрывай кейсы, играй на арене и выполняй задания. В чате можно пообщаться с игроками, а в канале — следить за новостями.';
   const common = {chat_id:m.chat.id, reply_markup:keyboard};
@@ -1238,6 +1240,7 @@ async function handleWebhook(request) {
     }
     return reply({ok:true});
   }
+  if(await subscription(redis,telegram,update))return reply({ok:true});
   if(await tiktokMenu(update))return reply({ok:true});
   if (update.message?.text && await welcome(request, update)) return reply({ok:true});
   if (update.message?.text) await moderation.message(update.message,update.update_id);
@@ -1524,6 +1527,10 @@ async function handleAction(request, action) {
     const result=await staking(redis,userKey(userId),action,await readObject(request));
     if(result.error)return reply(result,409);
     return reply({...await getState(userId),stakingResult:result});
+  }
+  if(action==='admin-broadcast'){
+    const result=await broadcast(redis,telegram,await readObject(request));
+    return reply(result,result.error?409:200);
   }
   if(action==='admin-finance')return reply(await financeReport(redis));
   if(action==='admin-relay-check'){

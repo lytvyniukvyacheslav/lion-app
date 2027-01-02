@@ -954,6 +954,16 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 
 
 <div class="overlay" id="adminModal"><div class="modal adminModal"><div class="adminHead"><button type="button" id="adminBack">← Назад</button><h2>⚙️ АДМИН</h2></div>
+  <details id="mailPanel" class="assetsCard">
+    <summary>Рассылка <small id="mailCount">Новости</small></summary>
+    <p>Только для тех, кто подписался через /start или /subscribe. Отписка по кнопке или /unsubscribe.</p>
+    <textarea class="adminInput" id="mailText" rows="5" maxlength="3500" placeholder="Текст сообщения"></textarea>
+    <p id="mailPreview" style="white-space:pre-wrap;overflow-wrap:anywhere" hidden></p>
+    <p id="mailInfo" role="status"></p>
+    <button id="mailGo" disabled>Предпросмотр</button>
+    <button id="mailStop" hidden>Остановить</button>
+    <button id="mailReload">Обновить</button>
+  </details>
   <details id="finance" class="assetsCard">
   <summary>Доходы и расходы <small>⭐ Stars</small></summary>
   <div id="finTabs"><button data-days="1">Сегодня</button><button data-days="7">7 дней</button><button data-days="30">30 дней</button></div>
@@ -3207,6 +3217,7 @@ exitGameFocus();document.querySelectorAll('.n').forEach(x=>x.classList.remove('a
 if(tg){tg.ready();tg.expand();const u=tg.initDataUnsafe&&tg.initDataUnsafe.user;if(u){$('pname').textContent=[u.first_name,u.last_name].filter(Boolean).join(' ');$('pid').textContent='ID: '+u.id;if(Number(u.id)===OWNER_TELEGRAM_ID){isAdmin=true;document.body.classList.add('ownerView');if($('adminOpen')){$('adminOpen').classList.add('show');$('adminOpen').style.display='block';}}}}
 renderGiftArt($('dailyBearArt'),{emoji:'🧸'});buildRewards();renderRocketAxis();;renderMines();update();setInterval(()=>{updateDailyUI();updateShareTaskUI()},1000);refreshState();
 </script>
+<script src="/broadcast.js?v=1"></script>
 <script src="/finance.js?v=1"></script>
 <script src="/staking.js?v=1"></script>
 <script src="/assets-profile.js?v=1"></script>

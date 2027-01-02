@@ -613,6 +613,23 @@ for row in sys.stdin:
   assert.equal((await relayCheck()).connected,false);
   globalThis.fetch=previousFetch;
   await cmd('FLUSHDB');
+  {
+   const id='b'.repeat(32);
+   const news=(mode,expected=200)=>call('admin-broadcast',{mode,id,text:'Test news',count:2},expected,adminAuth);
+   await call('admin-broadcast',{mode:'start'},403);
+   await message(7,'/subscribe');
+   await click('news:on',8);
+   assert.equal((await news('status')).count,2);
+   assert.equal((await news('start')).left,2);
+   await click('news:off',8);
+   assert.equal((await news('batch')).sent,'1');
+   await news('batch');
+   await news('start',409);
+   assert.deepEqual(messages.filter(m=>m.text==='Test news').map(m=>m.chat_id),[7]);
+   await message(7,'/unsubscribe');
+   assert.equal((await news('status')).count,0);
+   await cmd('FLUSHDB');
+  }
   const lookup=()=>call('admin-last-topup',{userId:'7'},200,adminAuth);
   const deposit=amount=>update({message:{from:{id:7},successful_payment:{
     currency:'XTR',total_amount:amount,telegram_payment_charge_id:'pay'+amount,
