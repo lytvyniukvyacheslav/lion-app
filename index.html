@@ -642,6 +642,16 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 #ownedList img{width:52px;height:52px;object-fit:contain}
 #ownedList small{display:block;color:#ffda84;margin-top:5px}
 #tonAmount{font-size:22px}
+</style><style>
+#earn{background:linear-gradient(125deg,#22294a,#14172c);border-color:#51466a}
+#earn summary small,#earnPreview,#earnNotice{color:#ffda85}
+#earn .adminInput{margin-top:8px;font-size:16px}
+#earn button{background:#ffda85;color:#221a0d;width:100%;font-size:14px}
+#earnRows article{padding:14px 0;border-top:1px solid #ffffff25}
+#earnRows b{display:flex;gap:10px;align-items:center;overflow-wrap:anywhere}
+#earnRows img{width:44px;height:44px;object-fit:contain}
+#earnRows p{font-variant-numeric:tabular-nums}
+#earn[open] summary{margin-bottom:12px}
 </style></head>
 <body>
 <div class="app">
@@ -840,6 +850,18 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
 <section id="gifts" class="page">
   <div class="box">
     <h2>МОИ ПОДАРКИ</h2>
+    <details id="earn" class="assetsCard">
+      <summary>Стейкинг <small>+2% за 24 ч</small></summary>
+      <p>За каждые полные 24 часа начисляем 2% от вклада или цены продажи подарка на момент старта. Без капитализации. Начисления в игровых ⭐.</p>
+      <label for="earnSource">Что положить</label>
+      <select class="adminInput" id="earnSource"><option value="">Баланс ⭐</option></select>
+      <input class="adminInput" id="earnSum" aria-label="Сумма в звёздах" inputmode="numeric" placeholder="Сумма в ⭐" maxlength="12">
+      <p id="earnPreview"></p>
+      <button id="earnStart">В стейкинг</button>
+      <p>Вклад недоступен для игры и продажи. «Забрать» вернёт вклад и награду за полные сутки. Доли ⭐ сохраняются до следующего сбора.</p>
+      <p id="earnNotice" role="status"></p>
+      <div id="earnRows"></div>
+    </details>
 
     <button id="sellAll" disabled>Продать всё</button><div id="inventory"></div><details class="upCard" id="uMarket"><summary>💎 Каталог NFT · 126 коллекций</summary>
 <p><small>Фиксированные цены Lion Gift в ⭐. <span id="marketStamp">Загружаем прайс…</span> Рыночные цены могут отличаться.</small></p>
@@ -1141,7 +1163,7 @@ function applyState(s){
   return line
  }));
  if(!log.children.length)log.textContent='Пока нет попыток';
-balance=Number(s.balance||0);opened=Number(s.opened||0);sold=Number(s.sold||0);inventory=(s.inventory||[]).map(giftBy);withdrawals=s.withdrawals||[];betHistory=Array.isArray(s.betHistory)?s.betHistory:[];dailyNextAt=Number(s.dailyNextAt||0);shareNextAt=Number(s.shareNextAt||0);tasks=s.tasks&&typeof s.tasks==='object'?s.tasks:{channel:false,chat:false};isAdmin=Boolean(s.isAdmin)||Number(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.id)===OWNER_TELEGRAM_ID;pending=giftBy(s.pending);mines=s.mines||null;update();if($('games').classList.contains('focus-upgrade'))upgrader.stateChanged()}
+balance=Number(s.balance||0);opened=Number(s.opened||0);sold=Number(s.sold||0);inventory=(s.inventory||[]).map(giftBy);withdrawals=s.withdrawals||[];betHistory=Array.isArray(s.betHistory)?s.betHistory:[];dailyNextAt=Number(s.dailyNextAt||0);shareNextAt=Number(s.shareNextAt||0);tasks=s.tasks&&typeof s.tasks==='object'?s.tasks:{channel:false,chat:false};isAdmin=Boolean(s.isAdmin)||Number(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.id)===OWNER_TELEGRAM_ID;pending=giftBy(s.pending);mines=s.mines||null;update();window.syncStaking?.(s);if($('games').classList.contains('focus-upgrade'))upgrader.stateChanged()}
 async function refreshState(){try{const s=await api('state');applyState(s);if(pending&&!$('win').classList.contains('show'))showWin(pending)}catch(e){console.error(e);update()}}
 function caseSale(g){
  if(g?.source!=='nft-case'||!g.withdrawOnly)return;
@@ -3134,6 +3156,7 @@ exitGameFocus();document.querySelectorAll('.n').forEach(x=>x.classList.remove('a
 if(tg){tg.ready();tg.expand();const u=tg.initDataUnsafe&&tg.initDataUnsafe.user;if(u){$('pname').textContent=[u.first_name,u.last_name].filter(Boolean).join(' ');$('pid').textContent='ID: '+u.id;if(Number(u.id)===OWNER_TELEGRAM_ID){isAdmin=true;document.body.classList.add('ownerView');if($('adminOpen')){$('adminOpen').classList.add('show');$('adminOpen').style.display='block';}}}}
 renderGiftArt($('dailyBearArt'),{emoji:'🧸'});buildRewards();renderRocketAxis();;renderMines();update();setInterval(()=>{updateDailyUI();updateShareTaskUI()},1000);refreshState();
 </script>
+<script src="/staking.js?v=1"></script>
 <script src="/assets-profile.js?v=1"></script>
 <script src="/plinko.js?v=4"></script>
 </body>

@@ -1,3 +1,4 @@
+import {staking} from '../lib/staking.js';
 import {adjust,settings,levels,games} from '../lib/rtp.js';
 import {nftStake,takeStake} from '../lib/nft-stake.js';
 import {playPlinko} from '../lib/plinko.js';
@@ -635,9 +636,9 @@ async function getState(userId) {
     'task_channel',
     'task_chat',
     'shareLastClaimed',
-    'mines', 'upgradeLog', 'nextBonus',
+    'mines', 'upgradeLog', 'nextBonus', 'staking', 'stakingCarry',
   ]);
-  const [balance, opened, sold, inventoryRaw, pendingRaw, withdrawalsRaw, rocketRaw, betHistoryRaw, dailyLastOpenedRaw, taskChannelRaw, taskChatRaw, shareLastClaimedRaw, minesRaw, upgradeRaw, nextBonus] = Array.isArray(values) ? values : [];
+  const [balance, opened, sold, inventoryRaw, pendingRaw, withdrawalsRaw, rocketRaw, betHistoryRaw, dailyLastOpenedRaw, taskChannelRaw, taskChatRaw, shareLastClaimedRaw, minesRaw, upgradeRaw, nextBonus, stakingRaw, stakingCarry] = Array.isArray(values) ? values : [];
   let inventory = [];
   let pending = null;
   let withdrawals = [];
@@ -655,6 +656,7 @@ async function getState(userId) {
   try { betHistory = betHistoryRaw ? JSON.parse(betHistoryRaw) : []; } catch {}
   try { mines = minesRaw ? JSON.parse(minesRaw) : null; } catch {}
   return {
+    staking:JSON.parse(stakingRaw||'[]'), stakingCarry:Number(stakingCarry||0), stakingNow:Date.now(),
     nextBonus:Number(nextBonus||0), rates:await readRates(), upgradeLog: JSON.parse(upgradeRaw || '[]'), nftEnabled,
     balance: Number(balance || 0),
     opened: Number(opened || 0),
@@ -1509,6 +1511,11 @@ async function handleAction(request, action) {
   const denied = await moderation.check(userId,bucket,read ? 120 : bucket === 'admin' ? 10 : 40);
   if (denied) return reply({error:denied},denied==='BLOCKED'?403:429);
 
+  if(action==='staking-start'||action==='staking-close'){
+    const result=await staking(redis,userKey(userId),action,await readObject(request));
+    if(result.error)return reply(result,409);
+    return reply({...await getState(userId),stakingResult:result});
+  }
   if(action==='admin-relay-check'){
     await ensureWebhook(request);
     const id=await redis(['GET','lion:relay:connection']);

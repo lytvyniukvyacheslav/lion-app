@@ -617,6 +617,39 @@ for row in sys.stdin:
   assert.equal((await refundLast(lastPayment,409)).error,'ALREADY_REFUNDED');
   assert.equal((await call('admin-last-topup',{userId:'7'},409,adminAuth)).error,'ALREADY_REFUNDED');
   assert.equal(messages.filter(m=>m.telegram_payment_charge_id==='pay50').length,1);
+  await cmd('FLUSHDB');
+  const stakeGift={id:'abcdabcdabcdabcd',key:'nft-instant-ramen',price:624,source:'nft-case',name:'Instant Ramen',withdrawOnly:true};
+  await cmd('HSET',u,'balance',500,'inventory',JSON.stringify([stakeGift]));
+  const startStake=(id,amount,extra={},status=200)=>call('staking-start',{id:id.repeat(32),amount,...extra},status);
+  const collect=(id,early=false,status=200)=>call('staking-close',{id:id.repeat(32),early},status);
+  async function advance(days){
+    const ps=JSON.parse(await cmd('HGET',u,'staking'));
+    for(const p of ps)p.at-=days*86400000;
+    await cmd('HSET',u,'staking',JSON.stringify(ps));
+  }
+  await startStake('a',-1,{},409);
+  assert.equal((await startStake('a',500)).balance,0);
+  await startStake('a',500,{},409);
+  await startStake('b',1,{},409);
+  assert.equal((await collect('a',false,409)).error,'EARLY');
+  await advance(2.5);
+  assert.equal((await collect('a')).balance,520);
+  await collect('a',true,409);
+  const ref={giftId:stakeGift.id,giftKey:stakeGift.key};
+  await startStake('c',625,ref,409);
+  assert.equal((await startStake('c',624,ref)).inventory.length,0);
+  await startStake('d',624,ref,409);
+  await advance(1);
+  const closed=await collect('c');
+  assert.deepEqual(closed.inventory,[stakeGift]);
+  assert.equal(closed.stakingCarry,24);
+  assert.equal(closed.balance,532);
+  await startStake('d',26);
+  await advance(1);
+  assert.equal((await collect('d')).balance,533);
+  await startStake('e',500);
+  assert.equal((await collect('e',true)).balance,533);
+
 
 });
 
