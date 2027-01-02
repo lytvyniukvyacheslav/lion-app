@@ -1,3 +1,4 @@
+import {recordDirectGift,recheckDirectGift} from '../lib/direct-gifts.js';
 import {staking} from '../lib/staking.js';
 import {adjust,settings,levels,games} from '../lib/rtp.js';
 import {nftStake,takeStake} from '../lib/nft-stake.js';
@@ -636,9 +637,9 @@ async function getState(userId) {
     'task_channel',
     'task_chat',
     'shareLastClaimed',
-    'mines', 'upgradeLog', 'nextBonus', 'staking', 'stakingCarry',
+    'mines', 'upgradeLog', 'nextBonus', 'staking', 'stakingCarry', 'directGifts',
   ]);
-  const [balance, opened, sold, inventoryRaw, pendingRaw, withdrawalsRaw, rocketRaw, betHistoryRaw, dailyLastOpenedRaw, taskChannelRaw, taskChatRaw, shareLastClaimedRaw, minesRaw, upgradeRaw, nextBonus, stakingRaw, stakingCarry] = Array.isArray(values) ? values : [];
+  const [balance, opened, sold, inventoryRaw, pendingRaw, withdrawalsRaw, rocketRaw, betHistoryRaw, dailyLastOpenedRaw, taskChannelRaw, taskChatRaw, shareLastClaimedRaw, minesRaw, upgradeRaw, nextBonus, stakingRaw, stakingCarry, directRaw] = Array.isArray(values) ? values : [];
   let inventory = [];
   let pending = null;
   let withdrawals = [];
@@ -656,6 +657,7 @@ async function getState(userId) {
   try { betHistory = betHistoryRaw ? JSON.parse(betHistoryRaw) : []; } catch {}
   try { mines = minesRaw ? JSON.parse(minesRaw) : null; } catch {}
   return {
+    directGifts:JSON.parse(directRaw||'[]'),
     staking:JSON.parse(stakingRaw||'[]'), stakingCarry:Number(stakingCarry||0), stakingNow:Date.now(),
     nextBonus:Number(nextBonus||0), rates:await readRates(), upgradeLog: JSON.parse(upgradeRaw || '[]'), nftEnabled,
     balance: Number(balance || 0),
@@ -1222,6 +1224,10 @@ async function handleWebhook(request) {
   const update = await readObject(request, 262144);
   if (!Number.isSafeInteger(update.update_id)) return reply({error:'INVALID_UPDATE'},400);
 
+  if(update.message?.unique_gift){
+    await recordDirectGift(redis,telegram,update.message,ADMIN_TELEGRAM_ID);
+    return reply({ok:true});
+  }
   if(update.business_connection){
     const bc=update.business_connection;
     if(bc.user?.username?.toLowerCase()==='lion_ralayer'&&bc.id&&bc.is_enabled){
@@ -1576,7 +1582,10 @@ async function handleAction(request, action) {
       await ensureWebhook(request).catch(() => console.error('Admin webhook setup failed'));
     }
     const state=await getState(userId);
-    if(request.headers.get('x-lion-launch')==='1')await recordVisitor(user,'last');
+    if(request.headers.get('x-lion-launch')==='1'){
+      await recordVisitor(user,'last');
+      await recheckDirectGift(redis,telegram,userId,state.directGifts).catch(()=>{});
+    }
     return reply(state);
   }
 

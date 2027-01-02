@@ -185,6 +185,35 @@ for row in sys.stdin:
   const owned=await call('my-collectibles',{user_id:42,offset:'abc'});
   assert.deepEqual(owned,{gifts:[{title:'Lunar Snake',number:24,name:'LunarSnake-24',key:'nft-lunar-snake',estimate:557,paid:590}],next:'next'});
   globalThis.fetch=mock;
+  {
+    const event={message_id:501,date:Math.floor(Date.now()/1000),from:{id:7},chat:{id:7,type:'private'},
+      unique_gift:{origin:'transfer',gift:{name:'HolidayDrink-30192',number:30192,base_name:'Holiday Drink'}}};
+    const existing=await cmd('HMGET',u,'balance','inventory');
+    const send=extra=>update({message:{...event,...extra}});
+    await send({forward_origin:{type:'user'}});
+    await send({chat:{type:'group',id:7}});
+    await send({unique_gift:{...event.unique_gift,origin:'upgrade'}});
+    assert.equal(await cmd('HGET',u,'directGifts'),null);
+    globalThis.fetch=async(url,opts)=>{
+      if(url.endsWith('/getMe'))return Response.json({ok:true,result:{id:999}});
+      if(!url.endsWith('/getUserGifts'))return mock(url,opts);
+      assert.equal(JSON.parse(opts.body).user_id,999);
+      return Response.json({ok:true,result:{gifts:[{type:'unique',gift:event.unique_gift.gift,sender_user:{id:7},send_date:event.date}]}});
+    };
+    await send({});
+    await send({});
+    const records=JSON.parse(await cmd('HGET',u,'directGifts'));
+    assert.equal(records.length,1);
+    assert.equal(records[0].verified,true);
+    await send({message_id:502,unique_gift:{origin:'transfer',gift:{name:'LunarSnake-24',base_name:'Lunar Snake',number:24}}});
+    assert.equal(JSON.parse(await cmd('HGET',u,'directGifts'))[0].verified,false);
+    const delayed={name:'LunarSnake-24',base_name:'Lunar Snake',number:24};
+    event.unique_gift.gift=delayed;
+    const reopened=await api.fetch(new Request('https://example.invalid/api/index?action=state',{headers:{authorization,'x-lion-launch':'1'}}));
+    assert.equal((await reopened.json()).directGifts[0].verified,true);
+    assert.deepEqual(await cmd('HMGET',u,'balance','inventory'),existing);
+    globalThis.fetch=mock;
+  }
   const {upgrade}=await import('../lib/upgrade.js');
   const {catalog}=await import('../lib/gift-catalog.js');
   assert.equal(catalog.filter(g=>g.withdrawOnly).length,126);

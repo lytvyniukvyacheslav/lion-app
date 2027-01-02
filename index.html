@@ -866,7 +866,12 @@ body:has(#games.focus-cases) #win.show #wemoji{animation:prizeIn .48s ease-out}
     </details>
 
     <a id="transferNft" href="https://t.me/Lion_app_bot?profile" target="_blank" rel="noopener noreferrer" aria-describedby="transferHint">🎁 Передать NFT</a>
-    <p id="transferHint">Откроется профиль @Lion_app_bot. Не отправляйте NFT для пополнения — зачисление пока отключено.</p>
+    <p id="transferHint">Откроется профиль @Lion_app_bot. Не отправляйте NFT для пополнения. Обмен на ⭐ и возврат подарка с бота недоступны.</p>
+    <details id="directHistory" class="assetsCard" hidden>
+      <summary>Переводы боту <small id="directCount"></small></summary>
+      <p>Последние 30 уведомлений Telegram. Эти подарки не участвуют в играх, продаже и стейкинге.</p>
+      <div id="directList"></div>
+    </details>
     <button id="sellAll" disabled>Продать всё</button><div id="inventory"></div><details class="upCard" id="uMarket"><summary>💎 Каталог NFT · 126 коллекций</summary>
 <p><small>Фиксированные цены Lion Gift в ⭐. <span id="marketStamp">Загружаем прайс…</span> Рыночные цены могут отличаться.</small></p>
 <input type="search" id="uFind" aria-label="Поиск NFT" placeholder="Поиск, например Lol Pop">
@@ -1145,7 +1150,22 @@ function bonusPreview(){
  const n=Number($('payAmount').value),extra=Math.floor(n*nextBonus/100);
  $('bonusPreview').textContent=nextBonus?'Бонус +'+nextBonus+'% · '+(Number.isSafeInteger(n)&&extra>0?'получите '+(n+extra)+' ⭐ (бонус '+extra+' ⭐)':'от '+Math.ceil(100/nextBonus)+' ⭐')+' · округление вниз':'';
 }
+function showDirectGifts(items){
+ $('directHistory').hidden=!items.length;
+ $('directCount').textContent=String(items.length);
+ const list=$('directList');
+ list.replaceChildren();
+ for(const item of items){
+  const row=document.createElement('p'),link=document.createElement('a');
+  link.textContent=item.title+' #'+item.number;
+  link.href='https://t.me/nft/'+encodeURIComponent(item.slug);
+  link.target='_blank';link.rel='noopener noreferrer';link.style.color='#ffda85';
+  row.append(link,document.createElement('br'),fmtWhen(item.at)+' · '+(item.verified?'Получение подтверждено':'Требуется проверка'));
+  list.append(row);
+ }
+}
 function applyState(s){
+ if(Array.isArray(s.directGifts))showDirectGifts(s.directGifts);
  if(s.nextBonus!==undefined){nextBonus=s.nextBonus;bonusPreview()}
  if(s.rates)showRates(s.rates);
  if(s.isAdmin===true&&s.arcadeBeta&&!window.arcadeOwner){
